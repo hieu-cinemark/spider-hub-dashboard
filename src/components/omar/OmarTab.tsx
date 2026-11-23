@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiOutlined, CommentOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, TagsOutlined } from "@ant-design/icons";
+import { ApiOutlined, CommentOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, SearchOutlined, TagsOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Checkbox, Input, InputNumber, Popconfirm, Progress, Select, Space, Table, Tag, Tooltip, TreeSelect, Typography } from "antd";
 import { useMemo, useState } from "react";
@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { formatRelativeTime } from "@/lib/format";
 import type { OmarHashtagProgress } from "@/lib/types";
 import Hint from "@/components/Hint";
+import RelatedHashtags from "./RelatedHashtags";
 
 // Tab Omar (TikTok): key Omar API, tổng request mỗi ngày / số request đồng thời, hạn mức của gói, lượt cào hashtag TikTok chạy
 // liên tục khi key đúng (Chạy ngay / Dừng), tiến độ từng hashtag và bình luận - xem cinemark-api app/services/omar/ và
@@ -23,6 +24,13 @@ const STATUS_KEY = ["omar", "status"] as const;
 
 function fmtNumber(n: number | null | undefined) {
   return n == null ? "—" : n.toLocaleString();
+}
+
+/** Tỷ lệ bài đã lưu trên tổng video TikTok: "<1%" khi có nhưng nhỏ, tối đa 100%. */
+function savedShare(saved: number, total: number) {
+  if (saved <= 0) return "0%";
+  const pct = (saved / total) * 100;
+  return pct < 1 ? "<1%" : `${Math.min(100, Math.round(pct))}%`;
 }
 
 const WEEKDAYS = {
@@ -48,6 +56,7 @@ export default function OmarTab() {
   const movies = useMovies();
   const [tagMovie, setTagMovie] = useState<string | undefined>();
   const [newTag, setNewTag] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const status = useQuery({
     queryKey: STATUS_KEY,
     queryFn: api.omarStatus,
@@ -82,9 +91,11 @@ export default function OmarTab() {
   });
   // Người dùng tự gõ hashtag cho một phim: kiểm tra có trên TikTok, tạo từ khoá rồi cào ngay tới hết (POST /omar/hashtags).
   const addTag = useMutation({
-    mutationFn: () => api.omarAddHashtag(tagMovie!, newTag.trim()),
+    // name: hashtag chọn từ hộp "Tìm hashtag liên quan"; bỏ trống thì lấy ô nhập.
+    mutationFn: (name?: string) => api.omarAddHashtag(tagMovie!, (name ?? newTag).trim()),
     onSuccess: (res) => {
       setNewTag("");
+      queryClient.invalidateQueries({ queryKey: ["omar", "hashtag-search"] });
       message.success(t(res.started ? "omarTagAdded" : "omarTagAlreadyRunning", { tag: res.keyword.keyword }));
       refresh();
     },
@@ -167,10 +178,8 @@ export default function OmarTab() {
         row.video_count ? (
           <Tooltip title={t("omarColTiktokVideosHint")}>
             <span>
-              {fmtNumber(row.video_count)}{" "}
-              <span className="text-xs text-[var(--muted)]">
-                ({Math.min(100, Math.round(((row.pages * 20) / row.video_count) * 100))}%)
-              </span>
+              {fmtNumber(row.video_count)} / {fmtNumber(row.crawled_posts)}{" "}
+              <span className="text-xs text-[var(--muted)]">({savedShare(row.crawled_posts, row.video_count)})</span>
             </span>
           </Tooltip>
         ) : (
@@ -486,18 +495,31 @@ export default function OmarTab() {
             placeholder={t("omarTagPlaceholder")}
             value={newTag}
             onChange={(e) => setNewTag(e.target.value.replace(/^#/, ""))}
-            onPressEnter={() => tagMovie && newTag.trim() && addTag.mutate()}
+            onPressEnter={() => tagMovie && newTag.trim() && addTag.mutate(undefined)}
           />
           <Button
             type="primary"
             icon={<PlayCircleOutlined />}
             disabled={!data?.key_set || !tagMovie || !newTag.trim()}
             loading={addTag.isPending}
-            onClick={() => addTag.mutate()}
+            onClick={() => addTag.mutate(undefined)}
           >
             {t("omarTagAdd")}
           </Button>
+          <Tooltip title={data?.key_set ? undefined : t("omarSearchNoKey")}>
+            <Button icon={<SearchOutlined />} disabled={!data?.key_set} onClick={() => setSearchOpen(true)}>
+              {t("omarSearchRelated")}
+            </Button>
+          </Tooltip>
           <Hint text={t("omarTagHint")} />
+          <RelatedHashtags
+            open={searchOpen}
+            initialQuery={newTag.trim()}
+            movieSelected={!!tagMovie}
+            adding={addTag.isPending ? (addTag.variables ?? newTag.trim()) : null}
+            onAdd={(name) => addTag.mutate(name)}
+            onClose={() => setSearchOpen(false)}
+          />
         </div>
         {isMobile ? (
           <MobileTable

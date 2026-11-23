@@ -748,6 +748,29 @@ export interface OmarHashtagProgress {
   view_count: number | null;
   info_at: string | null;
   missing_at: string | null;
+  /** Ngày bản chụp quy mô TikTok mới nhất (search_hashtags); null = chưa chụp, video_count là số của hashtag_info. */
+  scale_day: string | null;
+  /** Số bài TikTok đã lưu cho hashtag (khác số video đã lấy về: bài bị loại do không liên quan không tính). */
+  crawled_posts: number;
+}
+
+/** Một hashtag trong kết quả GET /omar/hashtags/search. */
+export interface OmarHashtagMatch {
+  hashtag_id: string | null;
+  name: string;
+  video_count: number;
+  view_count: number;
+  description: string;
+  /** Đã là từ khoá TikTok của một phim. */
+  tracked: boolean;
+}
+
+export interface OmarHashtagSearch {
+  query: string;
+  /** Hashtag trùng tên chính xác (không phân biệt hoa thường), nếu có. */
+  exact: OmarHashtagMatch | null;
+  /** Các biến thể chứa tên, nhiều video nhất trước. */
+  related: OmarHashtagMatch[];
 }
 
 export interface OmarCommentsJob {

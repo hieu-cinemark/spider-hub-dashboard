@@ -2,6 +2,7 @@ import { currentAuthKey, logout } from "./auth";
 import { API_BASE_URL } from "./constants";
 import type {
   OmarApiSettings,
+  OmarHashtagSearch,
   OmarStatus,
   Account,
   AccountCredentials,
@@ -306,6 +307,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ movie_id: movieId, hashtag }),
     }),
+  omarSearchHashtags: (query: string) =>
+    request<OmarHashtagSearch>(`/omar/hashtags/search?q=${encodeURIComponent(query)}`),
   omarRecrawlHashtag: (keywordId: string) =>
     request<{ keyword_id: string; hashtag: string; started: boolean }>(`/omar/hashtags/${encodeURIComponent(keywordId)}/recrawl`, {
       method: "POST",
