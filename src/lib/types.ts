@@ -719,8 +719,11 @@ export interface StopScraperResponse {
   stopped: boolean;
 }
 
+/** Body lỗi phẳng của cinemark-api: { error: <message tiếng Anh>, code, request_id }. */
 export interface ApiErrorBody {
-  error?: { code: string; message: string };
+  error?: string;
+  code?: string;
+  request_id?: string;
 }
 
 // Live progress of a triggered token refresh, streamed over
