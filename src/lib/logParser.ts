@@ -142,8 +142,23 @@ export function isNoisyLog(line: ParsedLogLine): boolean {
   return false;
 }
 
+// Giờ hiển thị luôn theo giờ Việt Nam (02/12/2026): structlog của spider-hub / cinemark-api ghi ISO UTC ("...T02:54:35.1Z"), trước
+// đây chỉ cắt HH:MM:SS nên lệch 7 tiếng. Dòng có múi giờ (Z / +hh:mm) được đổi sang Asia/Ho_Chi_Minh; dòng không có múi giờ (log
+// Python thường, đã là giờ máy) giữ nguyên.
+const VN_CLOCK = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
 export function formatLogClock(timestamp: string | null): string {
   if (!timestamp) return "";
+  if (/(Z|[+-]\d{2}:?\d{2})$/.test(timestamp.trim())) {
+    const date = new Date(timestamp.trim());
+    if (!Number.isNaN(date.getTime())) return VN_CLOCK.format(date);
+  }
   const time = timestamp.match(/(\d{2}:\d{2}:\d{2})/);
   return time ? time[1] : timestamp;
 }
