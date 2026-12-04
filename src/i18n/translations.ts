@@ -933,7 +933,7 @@ const en = {
   commentScheduleTitle: "Comment collection schedule",
   commentScheduleDesc:
     "Runs every hour: follows each tracked film's hottest posts (fastest-growing engagement, last 72h) and re-collects new comments as they grow. At the set time and 12 hours later it also samples posts spread across time slots and source types so analysis is not dominated by promo clips.",
-  columnCommentTopN: "Hot posts per film",
+  columnCommentTopN: "Hot posts per film (3-100; Threads capped at 50)",
   toastCommentScheduleUpdated: "Comment schedule updated",
 
   // CleanupScheduleCard - daily purge of posts the relevance pipeline

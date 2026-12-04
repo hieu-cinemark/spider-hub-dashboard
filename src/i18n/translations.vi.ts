@@ -899,7 +899,7 @@ export const vi: Record<TranslationKey, string> = {
   commentScheduleTitle: "Lịch thu thập bình luận",
   commentScheduleDesc:
     "Chạy mỗi giờ: theo dõi các bài nóng nhất của từng phim (tương tác tăng nhanh nhất, 72 giờ gần đây) và lấy thêm bình luận mới khi bài còn đang lên. Vào giờ đặt và 12 tiếng sau còn lấy mẫu bài rải đều theo khung giờ và loại nguồn, để phần phân tích không bị clip quảng bá chi phối.",
-  columnCommentTopN: "Số bài nóng mỗi phim",
+  columnCommentTopN: "Số bài nóng mỗi phim (3-100; Threads tối đa 50)",
   toastCommentScheduleUpdated: "Đã cập nhật lịch bình luận",
 
   cleanupScheduleTitle: "Lịch dọn dữ liệu không liên quan",

@@ -16,7 +16,7 @@ import type { CommentSchedule } from "@/lib/types";
 
 const TIME_FORMAT = "HH:mm";
 const DEFAULT_RUN_TIME = "08:00";
-// Số bài nóng mỗi phim (cinemark-api kẹp trong 3-30; giá trị cũ > 30 coi như mặc định).
+// Số bài nóng mỗi phim (cinemark-api kẹp trong 3-100; Threads tối đa 50).
 const DEFAULT_TOP_N = 15;
 
 // One row per platform with a comments spider, whether or not it has a
@@ -88,7 +88,7 @@ export default function CommentScheduleCard() {
         <InputNumber
           size="small"
           min={3}
-          max={30}
+          max={100}
           value={record.top_n}
           onChange={(value) => {
             if (value == null) return;
