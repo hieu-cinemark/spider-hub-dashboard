@@ -63,19 +63,17 @@ export default function PlatformActions({ platform }: { platform: string }) {
     setImportAccountId(id);
   };
 
-  useEffect(() => {
-    if (platformAccounts.length === 0) {
-      if (importAccountId !== undefined) setImportAccountId(undefined);
-      return;
-    }
-    const stillThere = importAccountId !== undefined && platformAccounts.some((a) => a.id === importAccountId);
-    if (stillThere) return;
+  /*** Giữ tài khoản đang chọn nếu còn dùng được, nếu thiếu thì chọn tài khoản cần khôi phục hoặc tài khoản đầu tiên. ***/
+  if (!platformAccounts.some((account) => account.id === importAccountId)) {
     const expired = tokenStatus?.account;
-    const match = expired
-      ? platformAccounts.find((a) => a.account_id === expired || a.email === expired)
+    const matching = expired
+      ? platformAccounts.find((account) => account.account_id === expired || account.email === expired)
       : undefined;
-    setImportAccountId((match ?? platformAccounts[0]).id);
-  }, [importAccountId, platformAccounts, tokenStatus?.account]);
+    const fallbackId = (matching ?? platformAccounts[0])?.id;
+    if (fallbackId !== importAccountId) {
+      setImportAccountId(fallbackId);
+    }
+  }
 
   // After a refresh finishes, re-check token + accounts (TikTok identity
   // lands in platform_accounts, not Redis session_cache).

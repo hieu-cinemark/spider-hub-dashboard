@@ -2,7 +2,7 @@
 
 import { RobotOutlined } from "@ant-design/icons";
 import { Alert, Button, Form, Input, Select, Space, Switch, Typography } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
 import { useAiSettings, useSetAiSettings } from "@/hooks/useSettings";
 import { useTranslation } from "@/i18n/LocaleProvider";
@@ -28,18 +28,21 @@ export default function AiSettingsCard() {
   const [task, setTask] = useState("relevance");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    if (!data) return;
-    setEnabled(data.enabled);
-    const next: Record<string, string> = {};
-    for (const prompt of data.prompts) {
-      next[prompt.task] = prompt.system_prompt;
-    }
-    setDrafts(next);
-    setTask((current) => (data.prompts.some((p) => p.task === current) ? current : (data.prompts[0]?.task ?? "relevance")));
-  }, [data]);
+  const [loadedSettings, setLoadedSettings] = useState<typeof data>(undefined);
 
-  const current = useMemo(() => data?.prompts.find((p) => p.task === task), [data, task]);
+  /*** Khi dữ liệu máy chủ đổi, tạo bản nháp từ bản mới và giữ mục đang xem nếu còn tồn tại. ***/
+  if (data !== loadedSettings) {
+    setLoadedSettings(data);
+    if (data) {
+      setEnabled(data.enabled);
+      setDrafts(Object.fromEntries(data.prompts.map((prompt) => [prompt.task, prompt.system_prompt])));
+      if (!data.prompts.some((prompt) => prompt.task === task)) {
+        setTask(data.prompts[0]?.task ?? "relevance");
+      }
+    }
+  }
+
+  const current = data?.prompts.find((prompt) => prompt.task === task);
   const currentDraft = drafts[task] ?? current?.system_prompt ?? "";
 
   function persist() {

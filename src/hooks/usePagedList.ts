@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { TABLE_PAGE_SIZE } from "@/lib/constants";
 
+/*** Cắt danh sách theo trang và về trang đầu khi đổi bộ lọc hoặc kích thước trang. ***/
 export function usePagedList<T>(items: T[], resetKey = "", pageSize = TABLE_PAGE_SIZE) {
-  const [page, setPage] = useState(1);
-
-  useEffect(() => {
-    setPage(1);
-  }, [resetKey, pageSize]);
+  const [selection, setSelection] = useState({ page: 1, resetKey, pageSize });
+  if (selection.resetKey !== resetKey || selection.pageSize !== pageSize) {
+    setSelection({ page: 1, resetKey, pageSize });
+  }
+  const setPage = (page: number) => setSelection({ page, resetKey, pageSize });
 
   const total = items.length;
-  const current = Math.min(page, Math.max(1, Math.ceil(total / pageSize) || 1));
+  const current = Math.min(selection.page, Math.max(1, Math.ceil(total / pageSize) || 1));
   const paged = useMemo(
     () => items.slice((current - 1) * pageSize, current * pageSize),
     [items, current, pageSize],

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { App } from "antd";
 import { useTranslation } from "@/i18n/LocaleProvider";
@@ -109,29 +109,21 @@ export function useStopPlatformJob() {
   });
 }
 
-// Tracks which job ids are "stopping" from the moment their Stop button is
-// clicked until a poll of `liveIds` (the current running+queued ids) shows
-// they're actually gone - not just for the mutation's own brief pending
-// window (see useStopJob's own comment on why that isn't enough on its
-// own). markStopping is called from the click handler; the effect below
-// clears an id out again once useJobsSnapshot's next poll no longer lists
-// it.
+/*** Giữ trạng thái đang dừng tới khi lần tải tiếp theo xác nhận tác vụ đã biến mất. ***/
 export function useStoppingJobIds(liveIds: string[]) {
   const [ids, setIds] = useState<Set<string>>(new Set());
   const liveKey = liveIds.join(",");
+  const [previousLiveKey, setPreviousLiveKey] = useState(liveKey);
 
-  useEffect(() => {
-    setIds((prev) => {
-      if (prev.size === 0) return prev;
-      const live = new Set(liveKey ? liveKey.split(",") : []);
-      const next = new Set([...prev].filter((id) => live.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [liveKey]);
+  if (liveKey !== previousLiveKey) {
+    setPreviousLiveKey(liveKey);
+    const live = new Set(liveIds);
+    setIds(new Set([...ids].filter((id) => live.has(id))));
+  }
 
   return {
     isStopping: (id: string) => ids.has(id),
-    markStopping: (id: string) => setIds((prev) => (id && !prev.has(id) ? new Set(prev).add(id) : prev)),
+    markStopping: (id: string) => setIds((previous) => (id && !previous.has(id) ? new Set(previous).add(id) : previous)),
   };
 }
 
