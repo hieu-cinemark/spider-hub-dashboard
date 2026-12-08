@@ -1,5 +1,6 @@
 import { currentAuthKey, logout } from "./auth";
 import { API_BASE_URL } from "./constants";
+import { fetchCinemarkApi } from "./apiTransport";
 import type {
   OmarApiSettings,
   OmarHashtagSearch,
@@ -96,25 +97,16 @@ const REQUEST_TIMEOUT_MS = 15_000;
 
 type RequestOptions = RequestInit & { timeoutMs?: number };
 
+/*** Đọc JSON theo hợp đồng FastAPI, chuyển lỗi hết giờ và xử lý khóa đăng nhập hết hiệu lực. ***/
 async function request<T>(path: string, init?: RequestOptions): Promise<T> {
   const timeoutMs = init?.timeoutMs ?? REQUEST_TIMEOUT_MS;
-  // timeoutMs/signal are our own options, not fetch options - they must not
-  // be forwarded to fetch(). Copy-and-delete avoids both the unused-var lint
-  // and passing them through in `rest`.
-  const rest: RequestInit = { ...init };
-  delete (rest as RequestOptions).timeoutMs;
-  const callerSignal = rest.signal;
-  delete rest.signal;
-  const timeoutSignal = AbortSignal.timeout(timeoutMs);
-  const signal = callerSignal ? AbortSignal.any([callerSignal, timeoutSignal]) : timeoutSignal;
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}${path}`, {
-      headers: { "Content-Type": "application/json", "X-API-Key": currentAuthKey(), ...(rest.headers ?? {}) },
-      cache: "no-store",
-      ...rest,
-      signal,
-    });
+    res = await fetchCinemarkApi(path, currentAuthKey(), { ...init, headers, timeoutMs });
   } catch (err) {
     if (err instanceof DOMException && err.name === "TimeoutError") {
       throw new ApiError(`Request timed out after ${timeoutMs / 1000}s`, 0, "upstream_error");

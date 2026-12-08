@@ -1,4 +1,5 @@
-import { API_BASE_URL, AUTH_STORAGE_KEY } from "./constants";
+import { AUTH_STORAGE_KEY } from "./constants";
+import { fetchCinemarkApi } from "./apiTransport";
 
 // The typed key is checked against cinemark-api's own GET /auth/check and
 // then sent on every request (X-API-Key). When the API has no key
@@ -84,16 +85,11 @@ export type AuthCheckOutcome =
   /** The API could not be reached / answered unusably. */
   | { kind: "unreachable"; detail: string };
 
+/*** Xác minh khóa đang nhập và phân biệt khóa sai với lỗi kết nối. ***/
 async function checkAuth(key: string, signal?: AbortSignal): Promise<AuthCheckOutcome> {
-  const timeoutSignal = AbortSignal.timeout(AUTH_CHECK_TIMEOUT_MS);
-  const combined = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}/auth/check`, {
-      headers: { "X-API-Key": key },
-      cache: "no-store",
-      signal: combined,
-    });
+    res = await fetchCinemarkApi("/auth/check", key, { timeoutMs: AUTH_CHECK_TIMEOUT_MS, signal });
   } catch (err) {
     return {
       kind: "unreachable",
