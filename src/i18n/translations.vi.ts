@@ -1115,12 +1115,12 @@ export const vi: Record<TranslationKey, string> = {
   requestFailed: "Yêu cầu thất bại",
   requestFailedStatus: "Yêu cầu thất bại ({status})",
 
-  // --- App shell ------------------------------------------------------------
+  // App shell
   collapseSidebar: "Thu gọn thanh điều hướng",
   expandSidebar: "Mở rộng thanh điều hướng",
   closeNavigation: "Đóng điều hướng",
 
-  // --- Shared UI primitives -------------------------------------------------
+  // Shared UI primitives
   copyValue: "Sao chép",
   copyFailed: "Không sao chép được vào bộ nhớ tạm",
   copyDone: "Đã sao chép",
@@ -1131,7 +1131,7 @@ export const vi: Record<TranslationKey, string> = {
   showLess: "Thu gọn",
   dismiss: "Bỏ qua",
 
-  // --- Overview: sections A-E -----------------------------------------------
+  // Overview: sections A-E
   sectionOperational: "Trạng thái vận hành",
   sectionKpis: "Chỉ số chính",
   sectionCollection: "Hoạt động thu thập",
@@ -1161,7 +1161,7 @@ export const vi: Record<TranslationKey, string> = {
   kpiSuccessRateHint: "{done} thành công · {failed} thất bại",
   kpiAvailableAccountsHint: "{ready} sẵn sàng trên {total}",
 
-  // --- Movie detail ---------------------------------------------------------
+  // Movie detail
   movieDetailsTitle: "Chi tiết phim",
   movieSynopsis: "Nội dung phim",
   movieCastFull: "Diễn viên đầy đủ",
@@ -1171,7 +1171,7 @@ export const vi: Record<TranslationKey, string> = {
   movieViewDetails: "Chi tiết phim",
   moviePosterAlt: "Ảnh bìa phim {title}",
 
-  // --- Account / proxy detail ----------------------------------------------
+  // Account / proxy detail
   accountDetailsTitle: "Chi tiết tài khoản",
   accountIdentity: "Thông tin định danh",
   accountHealthSection: "Sức khỏe",
@@ -1190,7 +1190,7 @@ export const vi: Record<TranslationKey, string> = {
   proxyProviderLastUsed: "Nguồn dùng lần cuối",
   proxyProviderLastStatus: "Trạng thái lần dùng cuối",
 
-  // --- Logs -----------------------------------------------------------------
+  // Logs
   logSeverityFilter: "Mức độ",
   logSeverityAll: "Tất cả",
   logSeverityError: "Lỗi",
@@ -1203,7 +1203,7 @@ export const vi: Record<TranslationKey, string> = {
   logEventSummary: "Sự kiện",
   logTimeRange: "{n} dòng gần nhất",
 
-  // --- Posts / comments -----------------------------------------------------
+  // Posts / comments
   commentDetailsTitle: "Chi tiết bình luận",
   postOpenOriginal: "Mở bản gốc",
   postCollectedAt: "Thu thập lúc",

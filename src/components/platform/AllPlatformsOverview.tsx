@@ -84,9 +84,7 @@ function jobSuccess(history: JobTask[]) {
   return { done, failed, finished, rate: finished > 0 ? (done / finished) * 100 : null };
 }
 
-/* -------------------------------------------------------------------------- */
 /* Section A - operational status                                             */
-/* -------------------------------------------------------------------------- */
 
 /**
  * A single compact status strip.
@@ -169,9 +167,7 @@ function OperationalStatusBar({
   );
 }
 
-/* -------------------------------------------------------------------------- */
 /* Section D - platform health                                                 */
-/* -------------------------------------------------------------------------- */
 
 function PlatformHealthSection({
   stats,
@@ -235,8 +231,6 @@ function PlatformHealthSection({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-
 export default function AllPlatformsOverview() {
   const { t } = useTranslation();
   const { data: stats, isLoading: statsLoading } = usePlatformStats();
@@ -297,7 +291,7 @@ export default function AllPlatformsOverview() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* --- Section A: operational status ------------------------------- */}
+      {/* Section A: operational status */}
       <section className="flex flex-col gap-3">
         <SectionHeader title={t("sectionOperational")} desc={t("opsSectionHint")} />
         <OperationalStatusBar
@@ -314,7 +308,7 @@ export default function AllPlatformsOverview() {
         />
       </section>
 
-      {/* --- Section B: key numbers -------------------------------------- */}
+      {/* Section B: key numbers */}
       <section className="flex flex-col gap-3">
         <SectionHeader title={t("sectionKpis")} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -356,7 +350,7 @@ export default function AllPlatformsOverview() {
         </div>
       </section>
 
-      {/* --- Section C: collection activity ------------------------------ */}
+      {/* Section C: collection activity */}
       <section className="flex flex-col gap-3">
         <SectionHeader
           title={t("sectionCollection")}
@@ -370,7 +364,7 @@ export default function AllPlatformsOverview() {
         <CrawlQueuePanel compact />
       </section>
 
-      {/* --- Section D: platform health ---------------------------------- */}
+      {/* Section D: platform health */}
       <section className="flex flex-col gap-3">
         <SectionHeader title={t("sectionPlatformHealth")} />
         {statsLoading && !stats ? (
@@ -389,7 +383,7 @@ export default function AllPlatformsOverview() {
         )}
       </section>
 
-      {/* --- Section E: analytics ---------------------------------------- */}
+      {/* Section E: analytics */}
       <section className="flex flex-col gap-3">
         <SectionHeader title={t("sectionAnalytics")} />
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
@@ -527,7 +521,7 @@ export default function AllPlatformsOverview() {
         </div>
       </section>
 
-      {/* --- Secondary operational detail -------------------------------- */}
+      {/* Secondary operational detail */}
       <div className="section-rule">{t("sectionResources")}</div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <DashboardCard

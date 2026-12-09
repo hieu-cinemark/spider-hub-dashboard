@@ -1173,12 +1173,12 @@ const en = {
   requestFailed: "Request failed",
   requestFailedStatus: "Request failed ({status})",
 
-  // --- App shell ------------------------------------------------------------
+  // App shell
   collapseSidebar: "Collapse sidebar",
   expandSidebar: "Expand sidebar",
   closeNavigation: "Close navigation",
 
-  // --- Shared UI primitives -------------------------------------------------
+  // Shared UI primitives
   copyValue: "Copy",
   copyFailed: "Couldn't copy to the clipboard",
   copyDone: "Copied",
@@ -1189,7 +1189,7 @@ const en = {
   showLess: "Show less",
   dismiss: "Dismiss",
 
-  // --- Overview: sections A-E -----------------------------------------------
+  // Overview: sections A-E
   sectionOperational: "Operational status",
   sectionKpis: "Key numbers",
   sectionCollection: "Collection activity",
@@ -1219,7 +1219,7 @@ const en = {
   kpiSuccessRateHint: "{done} succeeded · {failed} failed",
   kpiAvailableAccountsHint: "{ready} ready of {total}",
 
-  // --- Movie detail ---------------------------------------------------------
+  // Movie detail
   movieDetailsTitle: "Film details",
   movieSynopsis: "Synopsis",
   movieCastFull: "Full cast",
@@ -1229,7 +1229,7 @@ const en = {
   movieViewDetails: "Film details",
   moviePosterAlt: "Poster for {title}",
 
-  // --- Account / proxy detail ----------------------------------------------
+  // Account / proxy detail
   accountDetailsTitle: "Account details",
   accountIdentity: "Identity",
   accountHealthSection: "Health",
@@ -1248,7 +1248,7 @@ const en = {
   proxyProviderLastUsed: "Source last used",
   proxyProviderLastStatus: "Source last status",
 
-  // --- Logs -----------------------------------------------------------------
+  // Logs
   logSeverityFilter: "Severity",
   logSeverityAll: "All",
   logSeverityError: "Errors",
@@ -1261,13 +1261,11 @@ const en = {
   logEventSummary: "Event",
   logTimeRange: "Last {n} lines",
 
-  // --- Posts / comments -----------------------------------------------------
+  // Posts / comments
   commentDetailsTitle: "Comment details",
   postOpenOriginal: "Open original",
   postCollectedAt: "Collected at",
 } as const;
-
-
 
 export const translations = { en };
 export type Locale = "en" | "vi";
