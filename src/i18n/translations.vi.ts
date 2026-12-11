@@ -727,6 +727,8 @@ export const vi: Record<TranslationKey, string> = {
   crawlLanesTotalHint: "Chia đều cho 4 nhóm: YouTube, page Facebook công khai, kênh Threads, TikTok (16 -> mỗi nhóm 4). TikTok đổi số làn khi khởi động (TIKTOK_LANES).",
   crawlYoutubeLanes: "Số làn YouTube",
   crawlYoutubeLanesHint: "Job YouTube chạy cùng lúc. 0 = tự chia từ tổng số làn.",
+  crawlTiktokLanes: "Số job TikTok song song",
+  crawlTiktokLanesHint: "Số job TikTok chạy cùng lúc. 0 = tự chia từ tổng số làn. Tối đa theo TIKTOK_MAX_LANES (mặc định 4) và số cổng proxy TikTok.",
   crawlPublicWorkers: "Số làn page Facebook công khai",
   crawlPublicWorkersHint: "Số page đọc cùng lúc, không vượt số proxy x page mỗi proxy. 0 = tự chia từ tổng số làn.",
   crawlYoutubeFilters: "Bộ lọc YouTube chạy cùng lúc",

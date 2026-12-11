@@ -504,6 +504,7 @@ export interface ProxySettings {
   lanes_total: number;
   public_pages_workers: number;
   youtube_lanes: number;
+  tiktok_lanes: number;
   youtube_filter_concurrency: number;
   youtube_search_pages: number;
   youtube_reply_pages: number;

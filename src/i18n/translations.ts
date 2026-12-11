@@ -761,6 +761,8 @@ const en = {
   crawlLanesTotalHint: "Split evenly across 4 groups: YouTube, public Facebook pages, Threads channels, TikTok (16 -> 4 each). TikTok changes its lane count on startup (TIKTOK_LANES).",
   crawlYoutubeLanes: "YouTube lanes",
   crawlYoutubeLanesHint: "YouTube jobs running side by side. 0 = auto split from total lanes.",
+  crawlTiktokLanes: "TikTok parallel jobs",
+  crawlTiktokLanesHint: "How many TikTok jobs run at once. 0 = automatic share of total lanes. Capped by TIKTOK_MAX_LANES (default 4) and by the number of TikTok proxy ports.",
   crawlPublicWorkers: "Public Facebook page lanes",
   crawlPublicWorkersHint: "Pages read at the same time, never above proxies x pages per proxy. 0 = auto split from total lanes.",
   crawlYoutubeFilters: "YouTube filters per keyword at once",
