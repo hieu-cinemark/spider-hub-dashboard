@@ -2,11 +2,13 @@
 
 import { ApiOutlined, CommentOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, SearchOutlined, TagsOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, Checkbox, Input, InputNumber, Popconfirm, Progress, Select, Space, Table, Tag, Tooltip, TreeSelect, Typography } from "antd";
+import { App, Button, Checkbox, Empty, Input, InputNumber, Progress, Select, Space, Tag, Tooltip, TreeSelect, Typography } from "antd";
 import { useMemo, useState } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
-import { useIsMobile } from "@/hooks/useMediaQuery";
+import type { ResponsiveColumnType } from "@/components/MobileTable";
+import TableActions from "@/components/TableActions";
+import StatusBadge from "@/components/ui/StatusBadge";
+import DataTable from "@/components/ui/DataTable";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { useMovies } from "@/hooks/useMovies";
 import { useKeywords } from "@/hooks/useKeywords";
@@ -47,7 +49,6 @@ function fmtDuration(seconds: number | null | undefined) {
 
 export default function OmarTab() {
   const { t, locale } = useTranslation();
-  const isMobile = useIsMobile();
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [newKey, setNewKey] = useState("");
@@ -189,34 +190,58 @@ export default function OmarTab() {
     {
       title: t("omarColStatus"),
       key: "status",
-      render: (_: unknown, row: OmarHashtagProgress) =>
-        row.missing_at ? (
-          <Tooltip title={t("omarMissingHint")}>
-            <Tag color="orange">{t("omarMissing", { time: formatRelativeTime(row.missing_at, t) })}</Tag>
-          </Tooltip>
-        ) : row.done_at ? (
-          <Tag color="green">{t("omarDone", { time: formatRelativeTime(row.done_at, t) })}</Tag>
-        ) : row.pages > 0 ? (
-          <Tag color="blue">{t("omarInProgress")}</Tag>
-        ) : (
-          <Tag>{t("omarNotStarted")}</Tag>
-        ),
+      render: (_: unknown, row: OmarHashtagProgress) => {
+        if (row.missing_at) {
+          return (
+            <StatusBadge tone="warning" title={t("omarMissingHint")}>
+              {t("omarMissing", { time: formatRelativeTime(row.missing_at, t) })}
+            </StatusBadge>
+          );
+        }
+        if (row.done_at) {
+          return <StatusBadge tone="ok">{t("omarDone", { time: formatRelativeTime(row.done_at, t) })}</StatusBadge>;
+        }
+        if (row.pages > 0) {
+          return <StatusBadge tone="info">{t("omarInProgress")}</StatusBadge>;
+        }
+        return <StatusBadge tone="neutral">{t("omarNotStarted")}</StatusBadge>;
+      },
     },
     {
       title: t("omarColActions"),
       key: "actions",
       align: "right",
       render: (_: unknown, row: OmarHashtagProgress) => (
-        <Popconfirm
-          title={t("omarRecrawlTitle", { tag: row.hashtag })}
-          description={t("omarRecrawlDesc")}
-          okText={t("omarRecrawl")}
-          onConfirm={() => recrawl.mutate(row)}
-        >
-          <Button size="small" icon={<ReloadOutlined />} loading={recrawl.isPending && recrawl.variables?.keyword_id === row.keyword_id}>
-            {t("omarRecrawl")}
-          </Button>
-        </Popconfirm>
+        <TableActions
+          actions={[
+            {
+              key: "recrawl",
+              label: t("omarRecrawl"),
+              icon: <ReloadOutlined />,
+              element: (
+                <Button
+                  size="small"
+                  icon={<ReloadOutlined />}
+                  loading={recrawl.isPending && recrawl.variables?.keyword_id === row.keyword_id}
+                >
+                  {t("omarRecrawl")}
+                </Button>
+              ),
+              // Popconfirm của TableActions chỉ nhận `title`, nên giữ cả câu
+              // giải thích trong cùng một khối chữ thay vì bỏ mất.
+              confirm: {
+                title: (
+                  <span className="flex flex-col gap-1">
+                    <span>{t("omarRecrawlTitle", { tag: row.hashtag })}</span>
+                    <span className="text-[12px] font-normal text-[var(--muted)]">{t("omarRecrawlDesc")}</span>
+                  </span>
+                ),
+                okText: t("omarRecrawl"),
+                onConfirm: () => recrawl.mutate(row),
+              },
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -521,24 +546,16 @@ export default function OmarTab() {
             onClose={() => setSearchOpen(false)}
           />
         </div>
-        {isMobile ? (
-          <MobileTable
-            rowKey="keyword_id"
-            loading={status.isLoading}
-            dataSource={data?.hashtags ?? []}
-            columns={hashtagColumns}
-          />
-        ) : (
-        <Table<OmarHashtagProgress>
-          size="small"
+        <DataTable<OmarHashtagProgress>
           rowKey="keyword_id"
           loading={status.isLoading}
           dataSource={data?.hashtags ?? []}
-          pagination={{ pageSize: 20, showSizeChanger: false }}
-          scroll={{ x: true }}
+          pagination={(data?.hashtags ?? []).length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
           columns={hashtagColumns}
+          mobile={{
+            empty: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("omarSearchNone")} />,
+          }}
         />
-        )}
       </DashboardCard>
     </div>
   );

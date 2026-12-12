@@ -3,7 +3,8 @@
 import { Form, Input, Modal, Select, Switch } from "antd";
 import { useEffect } from "react";
 import { useTranslation } from "@/i18n/LocaleProvider";
-import { useProxyProviders } from "@/hooks/useSettings";
+import PoolSelect, { findSinglePoolId } from "@/components/settings/PoolSelect";
+import { usePools, useProxyProviders } from "@/hooks/useSettings";
 import { PLATFORM_META } from "@/lib/platform";
 import type { Proxy, ProxyInput } from "@/lib/types";
 
@@ -23,6 +24,8 @@ export default function ProxyFormModal({
   const { t } = useTranslation();
   const [form] = Form.useForm<ProxyInput>();
   const { data: providers } = useProxyProviders();
+  const platform = Form.useWatch("platform", form);
+  const { data: pools } = usePools();
 
   const platformOptions = [
     { value: "public", label: t("publicOnlyProxy") },
@@ -54,6 +57,20 @@ export default function ProxyFormModal({
     }
   }, [open, proxy, form]);
 
+  // Tạo mới: nền tảng chỉ có đúng một pool thì chọn sẵn (người dùng vẫn bỏ chọn được).
+  useEffect(() => {
+    if (!open || proxy) {
+      return;
+    }
+    if (form.getFieldValue("pool_id")) {
+      return;
+    }
+    const singlePoolId = findSinglePoolId(pools, platform);
+    if (singlePoolId) {
+      form.setFieldValue("pool_id", singlePoolId);
+    }
+  }, [open, proxy, pools, platform, form]);
+
   return (
     <Modal
       open={open}
@@ -68,7 +85,10 @@ export default function ProxyFormModal({
     >
       <Form form={form} layout="vertical" requiredMark={false}>
         <Form.Item name="platform" label={t("platform")} rules={[{ required: true }]}>
-          <Select options={platformOptions} />
+          <Select options={platformOptions} onChange={() => form.setFieldValue("pool_id", null)} />
+        </Form.Item>
+        <Form.Item name="pool_id" label={t("poolLabel")} extra={t("poolFieldHintProxy")}>
+          <PoolSelect platform={platform} />
         </Form.Item>
         <Form.Item name="proxy_url" label={t("proxyHostPort")} rules={[{ required: true }]}>
           <Input placeholder="1.2.3.4:8080" />

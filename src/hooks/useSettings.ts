@@ -18,6 +18,9 @@ import type {
   ImportCommitParams,
   ImportParseParams,
   ProxyInput,
+  ProxyPoolCreateInput,
+  ProxyPoolMembersInput,
+  ProxyPoolUpdateInput,
   ProxyProviderInput,
   ProxySettings,
 } from "@/lib/types";
@@ -33,6 +36,7 @@ const CLEANUP_HISTORY_KEY = ["settings", "cleanup-history"];
 // (["settings", "<feature>"]) so query invalidation patterns from
 // other features work without new wiring.
 const PROXIES_KEY = ["settings", "proxies"];
+const POOLS_KEY = ["settings", "proxy-pools"];
 const FILTER_KEYWORDS_KEY = ["settings", "filter-keywords"];
 const AI_SETTINGS_KEY = ["settings", "ai"];
 const AI_PROVIDERS_KEY = ["settings", "ai-providers"];
@@ -270,6 +274,9 @@ export function useImportMutations() {
     onSuccess: (res, params) => {
       if (res.failed > 0) message.warning(t("toastImportPartial", { created: res.created, failed: res.failed }));
       else message.success(t("toastImportDone", { created: res.created }));
+      if (params.target === "accounts" && res.without_pool > 0) {
+        message.warning(t("toastImportNoPool", { n: res.without_pool }));
+      }
       const key = params.target === "accounts" ? ACCOUNTS_KEY : PROXIES_KEY;
       queryClient.invalidateQueries({ queryKey: key });
     },
@@ -528,4 +535,72 @@ export function useCleanupHistory(limit = 20) {
     queryFn: () => api.cleanupHistory(limit),
     refetchInterval: CLEANUP_HISTORY_REFRESH_MS,
   });
+}
+
+/*** Danh sách pool tài khoản + proxy. ***/
+export function usePools() {
+  return useQuery({
+    queryKey: POOLS_KEY,
+    queryFn: () => api.proxyPools(),
+  });
+}
+
+/***
+  Thao tác trên pool. Mọi thay đổi thành viên đều làm lệch pool_id của
+  tài khoản/proxy nên phải làm mới cả ba danh sách.
+***/
+export function usePoolMutations() {
+  const { message } = App.useApp();
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+
+  function invalidateAll() {
+    queryClient.invalidateQueries({ queryKey: POOLS_KEY });
+    queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
+    queryClient.invalidateQueries({ queryKey: PROXIES_KEY });
+  }
+
+  const onError = (err: unknown) => message.error(translateApiError(err, t));
+
+  const create = useMutation({
+    mutationFn: (input: ProxyPoolCreateInput) => api.createProxyPool(input),
+    onSuccess: () => {
+      message.success(t("toastPoolCreated"));
+      invalidateAll();
+    },
+    onError,
+  });
+
+  // Sửa pool = PATCH tên/ghi chú rồi PUT thành viên (hai lời gọi liên tiếp).
+  const update = useMutation({
+    mutationFn: async (params: { id: string; details: ProxyPoolUpdateInput; members: ProxyPoolMembersInput }) => {
+      await api.updateProxyPool(params.id, params.details);
+      return api.setProxyPoolMembers(params.id, params.members);
+    },
+    onSuccess: () => {
+      message.success(t("toastPoolUpdated"));
+      invalidateAll();
+    },
+    onError: (err: unknown) => {
+      // PATCH có thể đã thành công trước khi PUT lỗi: làm mới để UI khớp dữ liệu thật.
+      invalidateAll();
+      message.error(translateApiError(err, t));
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => api.deleteProxyPool(id),
+    onSuccess: (result) => {
+      const orphaned = result.orphaned_accounts ?? 0;
+      if (orphaned > 0) {
+        message.warning(t("toastPoolDeletedOrphans", { n: orphaned }));
+      } else {
+        message.success(t("toastPoolDeleted"));
+      }
+      invalidateAll();
+    },
+    onError,
+  });
+
+  return { create, update, remove };
 }

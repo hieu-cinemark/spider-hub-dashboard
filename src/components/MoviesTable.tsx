@@ -9,14 +9,14 @@ import {
   PlaySquareOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
-import { Button, Empty, Input, Table, Tooltip } from "antd";
+import { Button, Empty, Input, Tooltip } from "antd";
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
 import MovieDetailDrawer, { PosterThumb } from "@/components/MovieDetailDrawer";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
+import type { ResponsiveColumnType } from "@/components/MobileTable";
 import TableActions from "@/components/TableActions";
-import { useMdUp } from "@/hooks/useMdUp";
+import DataTable from "@/components/ui/DataTable";
 import { useGenerateReportMutation, useMovieMutations, useMovies, useReportJobStatus } from "@/hooks/useMovies";
 import { usePagedList } from "@/hooks/usePagedList";
 import { useTranslation } from "@/i18n/LocaleProvider";
@@ -26,15 +26,17 @@ import type { Movie, MovieInput } from "@/lib/types";
 const MovieFormModal = dynamic(() => import("@/components/MovieFormModal"), { ssr: false });
 const TopPostsModal = dynamic(() => import("@/components/platform/TopPostsModal"), { ssr: false });
 
-/** How many cast names fit in the table before it turns into "+N more". */
+/** Số tên diễn viên vừa một ô trước khi rút gọn thành "+N nữa". */
 const CAST_PREVIEW = 3;
 
-// Its own component (not inlined in `actions` below) so each row's
-// useReportJobStatus poll is an independent hook instance - `actions` is a
-// plain function called once per row during render, not a component, so a
-// hook can't live there directly. This is also what lets several movies'
-// reports run and show progress at once instead of one shared mutation
-// state disabling every other row's button.
+/***
+ * Nút tạo báo cáo của một dòng phim.
+ *
+ * Là component riêng (không viết inline trong `actions`) để mỗi dòng có một
+ * hook `useReportJobStatus` độc lập: nhiều phim có thể chạy báo cáo cùng lúc
+ * thay vì một trạng thái mutation chung khoá hết các nút còn lại. Viết kiểu
+ * này cũng tránh gọi hook trong một hàm thường (vi phạm rules of hooks).
+ ***/
 function ReportButton({ movieId, label }: { movieId: string; label: string }) {
   const generateReport = useGenerateReportMutation();
   const { data: job } = useReportJobStatus(movieId);
@@ -44,6 +46,7 @@ function ReportButton({ movieId, label }: { movieId: string; label: string }) {
       size="small"
       icon={<BarChartOutlined />}
       title={label}
+      aria-label={label}
       loading={busy}
       onClick={() => generateReport.mutate(movieId)}
     />
@@ -52,7 +55,6 @@ function ReportButton({ movieId, label }: { movieId: string; label: string }) {
 
 export default function MoviesTable() {
   const { t } = useTranslation();
-  const mdUp = useMdUp();
   const { data: movies, isLoading } = useMovies();
   const { create, update, remove } = useMovieMutations();
   const [search, setSearch] = useState("");
@@ -190,7 +192,9 @@ export default function MoviesTable() {
       width: 220,
       render: (cast: string | null | undefined) => {
         const names = castList(cast);
-        if (names.length === 0) return <span className="text-[var(--muted)]">—</span>;
+        if (names.length === 0) {
+          return <span className="text-[var(--muted)]">—</span>;
+        }
         const shown = names.slice(0, CAST_PREVIEW);
         const rest = names.length - shown.length;
         return (
@@ -208,22 +212,31 @@ export default function MoviesTable() {
       key: "actions",
       width: 120,
       align: "right",
+      // Trên điện thoại cụm nút này được đưa lên tiêu đề thẻ (mobile.title),
+      // nên bỏ khỏi phần thân thẻ để không hiện hai lần.
+      mobileHidden: true,
       render: (_: unknown, movie: Movie) => actions(movie),
     },
   ];
+
+  // Bảng dùng chung: dưới 768px tự đổ ra thẻ, không cần nhánh mdUp riêng.
+  const movieMobile = {
+    title: (movie: Movie) => actions(movie),
+    empty: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("noMoviesYet")} />,
+  };
 
   return (
     <DashboardCard
       className="h-full"
       title={<CardHeading icon={<PlaySquareOutlined />} title={t("moviesTitle")} desc={t("moviesDesc")} />}
       extra={
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
           <Input.Search
             allowClear
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t("movieSearchPlaceholder")}
-            className="w-full sm:w-[220px]"
+            style={{ width: 240, maxWidth: "100%" }}
           />
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             {t("addMovie")}
@@ -231,26 +244,15 @@ export default function MoviesTable() {
         </div>
       }
     >
-      {mdUp ? (
-        <Table
-          className="movies-table"
-          size="small"
-          loading={isLoading}
-          rowKey="id"
-          dataSource={filtered}
-          pagination={pagination}
-          columns={columns}
-        />
-      ) : (
-        <MobileTable
-          loading={isLoading}
-          rowKey="id"
-          dataSource={filtered}
-          columns={columns}
-          pagination={pagination}
-          empty={<Empty description={t("noMoviesYet")} />}
-        />
-      )}
+      <DataTable<Movie>
+        className="movies-table"
+        rowKey="id"
+        loading={isLoading}
+        dataSource={filtered}
+        pagination={pagination}
+        columns={columns}
+        mobile={movieMobile}
+      />
       <MovieFormModal
         open={modalOpen}
         movie={editing}

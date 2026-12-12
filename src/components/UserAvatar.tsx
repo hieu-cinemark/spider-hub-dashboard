@@ -4,17 +4,21 @@ import { PlayCircleOutlined, UserOutlined } from "@ant-design/icons";
 import { useMemo, useState } from "react";
 import { isVideoMediaType, postPreviewUrl } from "@/lib/media";
 
+/**
+ * Nền chữ cái đầu của avatar không có ảnh.
+ *
+ * Mười sắc cố định trước đây là bảng màu trang trí tự do. Nay chỉ dùng các
+ * token ngữ nghĩa của app (nhấn / cảnh báo / lỗi / thông tin), mỗi sắc pha
+ * cùng một bậc nền - đủ tách các tài khoản khác nhau mà không đưa màu lạ
+ * vào bảng điều khiển.
+ */
 const FALLBACK_PALETTE: { bg: string; fg: string }[] = [
-  { bg: "#1076ae", fg: "#eaf6fd" },
-  { bg: "#1d4ed8", fg: "#eff6ff" },
-  { bg: "#7c3aed", fg: "#f5f3ff" },
-  { bg: "#be123c", fg: "#fff1f2" },
-  { bg: "#c2410c", fg: "#fff7ed" },
-  { bg: "#0e7490", fg: "#ecfeff" },
-  { bg: "#a16207", fg: "#fefce8" },
-  { bg: "#4f46e5", fg: "#eef2ff" },
-  { bg: "#15803d", fg: "#f0fdf4" },
-  { bg: "#9f1239", fg: "#fff1f2" },
+  { bg: "color-mix(in srgb, var(--accent) 22%, var(--paper-deep))", fg: "var(--ink)" },
+  { bg: "color-mix(in srgb, var(--info) 22%, var(--paper-deep))", fg: "var(--ink)" },
+  { bg: "color-mix(in srgb, var(--warn) 22%, var(--paper-deep))", fg: "var(--ink)" },
+  { bg: "color-mix(in srgb, var(--danger) 22%, var(--paper-deep))", fg: "var(--ink)" },
+  { bg: "color-mix(in srgb, var(--accent-deep) 34%, var(--paper-deep))", fg: "var(--ink)" },
+  { bg: "color-mix(in srgb, var(--muted) 28%, var(--paper-deep))", fg: "var(--ink)" },
 ];
 
 function initialFrom(name?: string | null): string {
@@ -96,7 +100,7 @@ export function PostMediaThumb({
 
   return (
     <span
-      className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--paper-deep)] text-[var(--ink-soft)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--line)_70%,transparent)]"
+      className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--paper-deep)] text-[var(--ink-soft)]"
       style={{ width, height, fontSize: Math.round(size * 0.36) }}
     >
       {src && !failed ? (
@@ -188,7 +192,7 @@ export function PostMediaHero({
             onError={() => setFailed(true)}
           />
           {video ? (
-            <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-3xl text-white drop-shadow">
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-3xl text-white">
               <PlayCircleOutlined />
             </span>
           ) : null}

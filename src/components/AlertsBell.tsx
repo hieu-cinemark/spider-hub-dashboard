@@ -48,7 +48,12 @@ export default function AlertsBell() {
       open={open}
       onOpenChange={setOpen}
     >
-      <Badge count={alerts.length} size="small" color={errors > 0 ? "#e11d48" : "#d97706"} offset={[-4, 4]}>
+      <Badge
+        count={alerts.length}
+        size="small"
+        color={errors > 0 ? "var(--danger)" : "var(--warn)"}
+        offset={[-2, 9]}
+      >
         <Button type="text" shape="circle" icon={<BellOutlined />} aria-label={t("alertsTitle")} />
       </Badge>
     </Popover>

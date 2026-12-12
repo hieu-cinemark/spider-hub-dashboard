@@ -3,7 +3,7 @@
 import { DeleteOutlined, RobotOutlined } from "@ant-design/icons";
 import { Button, Input, Modal, Radio, Select, Space, Typography } from "antd";
 import { useState } from "react";
-import { useImportMutations } from "@/hooks/useSettings";
+import { usePools, useImportMutations } from "@/hooks/useSettings";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { TRIGGERABLE_PLATFORMS } from "@/lib/constants";
 import { platformLabel } from "@/lib/platform";
@@ -35,6 +35,7 @@ const PROXY_FIELD_LABELS: Record<string, string> = {
 export default function ImportWithAiModal({ defaultTarget }: { defaultTarget: ImportTarget }) {
   const { t } = useTranslation();
   const { parse, commit } = useImportMutations();
+  const { data: pools } = usePools();
 
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<ImportTarget>(defaultTarget);
@@ -42,6 +43,15 @@ export default function ImportWithAiModal({ defaultTarget }: { defaultTarget: Im
   const [formatHint, setFormatHint] = useState("");
   const [content, setContent] = useState("");
   const [rows, setRows] = useState<ImportRow[] | null>(null);
+  const [poolId, setPoolId] = useState<string | null>(null);
+
+  // Chỉ liệt kê pool cùng nền tảng đang chọn.
+  const poolOptions = [];
+  for (const pool of pools ?? []) {
+    if (pool.platform === platform) {
+      poolOptions.push({ value: String(pool.id), label: pool.name });
+    }
+  }
 
   const fieldLabels = target === "accounts" ? ACCOUNT_FIELD_LABELS : PROXY_FIELD_LABELS;
 
@@ -49,6 +59,7 @@ export default function ImportWithAiModal({ defaultTarget }: { defaultTarget: Im
     setFormatHint("");
     setContent("");
     setRows(null);
+    setPoolId(null);
   }
 
   function openModal() {
@@ -67,7 +78,7 @@ export default function ImportWithAiModal({ defaultTarget }: { defaultTarget: Im
   function handleCommit() {
     if (!rows) return;
     commit.mutate(
-      { target, platform, rows },
+      { target, platform, rows, pool_id: poolId },
       {
         onSuccess: () => {
           setOpen(false);
@@ -115,8 +126,24 @@ export default function ImportWithAiModal({ defaultTarget }: { defaultTarget: Im
               <Select
                 className="w-full"
                 value={platform}
-                onChange={setPlatform}
+                onChange={(next) => {
+                  setPlatform(next);
+                  setPoolId(null);
+                }}
                 options={TRIGGERABLE_PLATFORMS.map((p) => ({ value: p, label: platformLabel(p) }))}
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 text-xs text-[var(--muted)]">{t("importPoolLabel")}</div>
+              <Select
+                className="w-full"
+                allowClear
+                value={poolId ?? undefined}
+                onChange={(next) => setPoolId(next ?? null)}
+                options={poolOptions}
+                placeholder={t("poolSelectPlaceholder")}
+                notFoundContent={t("poolSelectEmpty")}
               />
             </div>
 

@@ -27,6 +27,10 @@ const PostDetailModal = dynamic(() => import("./PostDetailModal"), { ssr: false 
 const POSTS_QUERY = { platform: ALL_PLATFORM_QUERY, keyword: "", match: "related" };
 const MATCH_TABS = ["related", "unrelated"] as const;
 
+/**
+ * Một thẻ bài viết trong lưới: media, nội dung rút gọn, phim/từ khoá, tác
+ * giả và số liệu tương tác. Bấm thẻ là mở modal chi tiết.
+ */
 function PostTile({
   post,
   selected,
@@ -42,16 +46,21 @@ function PostTile({
 }) {
   const { t } = useTranslation();
 
+  /*** Nhãn thời điểm cào của bài, dùng cả cho title khi bị cắt. ***/
+  function scrapedLabel(record: Post): string {
+    return formatRelativeTime(record.scraped_at, t);
+  }
+
   return (
     <article
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] shadow-[0_1px_2px_rgba(22,19,16,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent)_40%,var(--line))] hover:shadow-md"
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--card)] transition-colors duration-150 hover:border-[color-mix(in_srgb,var(--accent)_45%,var(--line))]"
       onClick={onOpen}
     >
       <div className="relative">
         <PostMediaCover mediaUrl={post.media_url} mediaType={post.media_type} alt={post.content} />
         {canSelect ? (
           <span
-            className="absolute left-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-lg bg-black/45 backdrop-blur-sm"
+            className="absolute left-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--card)]"
             onClick={(e) => e.stopPropagation()}
           >
             <Checkbox checked={selected} onChange={(e) => onToggleSelect(e.target.checked)} />
@@ -64,7 +73,10 @@ function PostTile({
 
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         {/* Nội dung bài viết - 3 dòng rồi cắt, phần đầy đủ mở trong modal. */}
-        <p className="cell-primary mb-0 line-clamp-3 min-w-0 flex-1 text-[14.5px] leading-[1.55] font-semibold whitespace-pre-line">
+        <p
+          className="cell-primary clamp-3 font-prose mb-0 min-w-0 flex-1 text-[14px] leading-[1.6] font-semibold whitespace-pre-line"
+          title={post.content ?? undefined}
+        >
           {post.content || "—"}
         </p>
 
@@ -76,13 +88,17 @@ function PostTile({
             {post.movie_title ? (
               <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-[var(--paper-deep)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--ink-soft)]">
                 <VideoCameraOutlined className="shrink-0 text-[var(--muted)]" />
-                <span className="truncate-1">{post.movie_title}</span>
+                <span className="truncate-1" title={post.movie_title}>
+                  {post.movie_title}
+                </span>
               </span>
             ) : null}
             {post.keyword ? (
               <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--accent-deep)]">
                 <TagOutlined className="shrink-0" />
-                <span className="truncate-1">{post.keyword}</span>
+                <span className="truncate-1" title={post.keyword}>
+                  {post.keyword}
+                </span>
               </span>
             ) : null}
           </div>
@@ -92,9 +108,11 @@ function PostTile({
         <div className="mt-auto flex min-w-0 items-center gap-2.5 border-t border-[var(--line)] pt-3">
           <UserAvatar name={post.author} size={30} />
           <div className="min-w-0 flex-1">
-            <div className="truncate-1 text-[13px] font-semibold text-[var(--ink)]">{post.author || "—"}</div>
-            <div className="truncate-1 text-[11.5px] text-[var(--muted)]">
-              {formatRelativeTime(post.scraped_at, t)}
+            <div className="truncate-1 text-[13px] font-semibold text-[var(--ink)]" title={post.author ?? undefined}>
+              {post.author || "—"}
+            </div>
+            <div className="truncate-1 text-[11.5px] text-[var(--muted)]" title={scrapedLabel(post)}>
+              {scrapedLabel(post)}
             </div>
           </div>
           {post.url ? (
@@ -117,6 +135,10 @@ function PostTile({
   );
 }
 
+/**
+ * Trang kiểm duyệt bài viết: lọc theo nền tảng, từ khoá và mức liên quan,
+ * xem dạng lưới thẻ, chọn nhiều bài để xếp hàng cào bình luận.
+ */
 export default function PostsReview() {
   const { t } = useTranslation();
   const [query, setQuery] = useQueryRecord(POSTS_QUERY);
@@ -151,7 +173,7 @@ export default function PostsReview() {
             setQuery({ platform: next, keyword: "" });
           }}
         />
-        <div className="filter-bar-scroll">
+        <div className="filter-bar-scroll w-full min-w-0 md:w-auto">
           <FilterChip
             active={match === "related"}
             icon={<LinkOutlined />}

@@ -54,7 +54,7 @@ function NurtureAlert({ platform, account }: { platform: string; account?: strin
       type="info"
       showIcon
       icon={<LoadingOutlined spin />}
-      message={t("nurtureJobRunning", { platform: platformLabel(platform) })}
+      title={t("nurtureJobRunning", { platform: platformLabel(platform) })}
       description={account ? t("nurtureJobAccount", { account }) : t("nurtureJobUntilDone")}
       action={
         <Space>

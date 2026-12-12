@@ -1,11 +1,13 @@
 "use client";
 
-import { ApiOutlined, CheckCircleFilled, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
-import { Button, Popconfirm, Table, Tag, Typography } from "antd";
+import { ApiOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { Button } from "antd";
 import { useState } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
-import { useMdUp } from "@/hooks/useMdUp";
+import TableActions, { type TableAction } from "@/components/TableActions";
+import DataTable from "@/components/ui/DataTable";
+import { ErrorState } from "@/components/ui/EmptyState";
+import StatusBadge from "@/components/ui/StatusBadge";
 import { usePagedList } from "@/hooks/usePagedList";
 import {
   useAiProviders,
@@ -17,12 +19,15 @@ import { useTranslation } from "@/i18n/LocaleProvider";
 import type { AiProvider, AiProviderInput } from "@/lib/types";
 import AiProviderFormModal from "./AiProviderFormModal";
 
-// The list of AI providers. Exactly one is "in use": it serves every AI task (classification, reports, chat, image
-// reading) - no per-task or per-provider differences.
+/**
+ * Danh sách nhà cung cấp AI.
+ *
+ * Đúng một nhà cung cấp ở trạng thái "đang dùng": nó phục vụ mọi tác vụ AI
+ * (phân loại, báo cáo, chat, đọc ảnh) - không khác nhau theo tác vụ.
+ */
 export default function AiProvidersCard() {
   const { t } = useTranslation();
-  const mdUp = useMdUp();
-  const { data: providers, isLoading } = useAiProviders();
+  const { data: providers, isLoading, error, refetch } = useAiProviders();
   const setProvider = useSetAiProvider();
   const setActive = useSetActiveAiProvider();
   const remove = useDeleteAiProvider();
@@ -32,6 +37,7 @@ export default function AiProvidersCard() {
   const rows = providers ?? [];
   const paging = usePagedList(rows).paging((n) => t("tableTotal", { n: n.toLocaleString() }));
 
+  /*** Lưu một nhà cung cấp rồi đóng form khi thành công. ***/
   function submit(key: string, input: AiProviderInput) {
     setProvider.mutate(
       { key, input },
@@ -44,47 +50,77 @@ export default function AiProvidersCard() {
     );
   }
 
-  const ready = (r: AiProvider) => r.api_key_set && !!r.base_url && !!r.model;
+  /*** Một nhà cung cấp chỉ dùng được khi đã có khoá, base URL và model. ***/
+  function isReady(provider: AiProvider): boolean {
+    return provider.api_key_set && Boolean(provider.base_url) && Boolean(provider.model);
+  }
 
-  const actions = (r: AiProvider) => (
-    <div className="flex items-center justify-end gap-2">
-      {r.active ? null : (
-        <Button
-          type="primary"
-          ghost
-          disabled={!ready(r)}
-          loading={setActive.isPending && setActive.variables === r.key}
-          onClick={() => setActive.mutate(r.key)}
-        >
-          {t("aiProviderUse")}
-        </Button>
-      )}
-      <Button onClick={() => setEditing(r)}>{t("edit")}</Button>
-      <Popconfirm
-        title={t("aiProviderDeleteConfirm", { key: r.key })}
-        disabled={r.active}
-        okText={t("remove")}
-        cancelText={t("cancel")}
-        onConfirm={() => remove.mutate(r.key)}
-      >
-        <Button danger icon={<DeleteOutlined />} disabled={r.active} aria-label={t("remove")} />
-      </Popconfirm>
-    </div>
-  );
+  const rowActions = (record: AiProvider): TableAction[] => {
+    const actions: TableAction[] = [];
 
-  const columns: ResponsiveColumnType<AiProvider>[] = [
+    // Chỉ nhà cung cấp chưa phải "đang dùng" mới có nút chuyển sang dùng.
+    // Nút này là hành động chính của dòng nên hiện thẳng ra ngoài, kèm chữ -
+    // một nút icon trơn không nói được đây là hành động gì.
+    if (!record.active) {
+      const ready = isReady(record);
+      actions.push({
+        key: "use",
+        label: t("aiProviderUse"),
+        tooltip: ready ? "" : t("aiProviderNotConfigured"),
+        element: (
+          <Button
+            size="small"
+            type="primary"
+            disabled={!ready}
+            loading={setActive.isPending && setActive.variables === record.key}
+            onClick={() => setActive.mutate(record.key)}
+          >
+            {t("aiProviderUse")}
+          </Button>
+        ),
+      });
+    }
+
+    actions.push({
+      key: "edit",
+      label: t("edit"),
+      icon: <EditOutlined />,
+      onClick: () => setEditing(record),
+    });
+
+    // Nhà cung cấp đang dùng không xoá được - backend cũng chặn, nên nút bị
+    // tắt thay vì để người dùng bấm rồi ăn lỗi.
+    actions.push({
+      key: "delete",
+      label: t("remove"),
+      icon: <DeleteOutlined />,
+      danger: true,
+      disabled: record.active,
+      tooltip: record.active ? t("aiProviderInUse") : undefined,
+      confirm: {
+        title: t("aiProviderDeleteConfirm", { key: record.key }),
+        onConfirm: () => remove.mutate(record.key),
+      },
+    });
+
+    return actions;
+  };
+
+  const rowActionsNode = (record: AiProvider) => <TableActions actions={rowActions(record)} />;
+
+  const columns = [
     {
       title: t("aiProviderKey"),
       dataIndex: "key",
-      width: 160,
+      width: 200,
       mobilePrimary: true,
-      render: (k: string, r: AiProvider) => (
-        <span className="inline-flex items-center gap-2">
-          <code className="break-all">{k}</code>
-          {r.active ? (
-            <Tag color="green" icon={<CheckCircleFilled />} className="!m-0">
-              {t("aiProviderInUse")}
-            </Tag>
+      render: (key: string, record: AiProvider) => (
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <code className="truncate-1 font-mono text-[12.5px] text-[var(--ink)]" title={key}>
+            {key}
+          </code>
+          {record.active ? (
+            <StatusBadge tone="running">{t("aiProviderInUse")}</StatusBadge>
           ) : null}
         </span>
       ),
@@ -92,18 +128,51 @@ export default function AiProvidersCard() {
     {
       title: t("aiProviderBaseUrl"),
       dataIndex: "base_url",
-      render: (v: string) => <span className="break-all">{v || "—"}</span>,
+      render: (value: string) => {
+        if (!value) {
+          return <span className="cell-meta">—</span>;
+        }
+        return (
+          <span className="cell-secondary block break-all" title={value}>
+            {value}
+          </span>
+        );
+      },
     },
-    { title: t("aiProviderModel"), dataIndex: "model", width: 220, render: (v: string) => v || "—" },
+    {
+      title: t("aiProviderModel"),
+      dataIndex: "model",
+      width: 220,
+      render: (value: string) =>
+        value ? (
+          <span className="cell-secondary block truncate-1" title={value}>
+            {value}
+          </span>
+        ) : (
+          <span className="cell-meta">—</span>
+        ),
+    },
     {
       title: t("aiProviderApiKey"),
       key: "status",
-      width: 130,
-      render: (_: unknown, r: AiProvider) =>
-        ready(r) ? <Tag color="green">{t("aiProviderConfigured")}</Tag> : <Tag color="orange">{t("aiProviderNotConfigured")}</Tag>,
+      width: 150,
+      render: (_: unknown, record: AiProvider) =>
+        isReady(record) ? (
+          <StatusBadge tone="ok">{t("aiProviderConfigured")}</StatusBadge>
+        ) : (
+          <StatusBadge tone="warning">{t("aiProviderNotConfigured")}</StatusBadge>
+        ),
     },
-    { title: "", key: "actions", width: 260, mobileHidden: true, render: (_: unknown, r: AiProvider) => actions(r) },
+    {
+      title: t("actions"),
+      key: "actions",
+      mobileHidden: true,
+      render: (_: unknown, record: AiProvider) => rowActionsNode(record),
+    },
   ];
+
+  const noActiveProvider = !isLoading && rows.length > 0 && !rows.some((record) => record.active);
+  const emptyText = <span className="cell-meta">{rows.length ? t("noMatchingLines") : t("aiProvidersEmpty")}</span>;
 
   return (
     <DashboardCard
@@ -114,26 +183,32 @@ export default function AiProvidersCard() {
         </Button>
       }
     >
-      {!isLoading && rows.length > 0 && !rows.some((r) => r.active) ? (
-        <Typography.Paragraph type="warning" className="!mb-3">
-          {t("aiNoActiveProvider")}
-        </Typography.Paragraph>
-      ) : null}
-      {mdUp ? (
-        <Table size="middle" loading={isLoading} rowKey="key" dataSource={rows} pagination={paging} columns={columns} />
+      {error ? (
+        <ErrorState message={t("loadFailed")} retryLabel={t("retry")} onRetry={() => void refetch()} />
       ) : (
-        <MobileTable
-          loading={isLoading}
-          rowKey={(r) => r.key}
-          dataSource={rows}
-          columns={columns}
-          pagination={paging}
-          title={(record) => actions(record)}
-        />
+        <>
+          {noActiveProvider ? (
+            <p className="mb-3 flex items-start gap-2 text-[12.5px] text-[var(--warn)]">
+              <span aria-hidden className="font-mono">
+                [WARN]
+              </span>
+              <span>{t("aiNoActiveProvider")}</span>
+            </p>
+          ) : null}
+          <DataTable<AiProvider>
+            loading={isLoading}
+            rowKey="key"
+            dataSource={rows}
+            pagination={paging}
+            locale={{ emptyText }}
+            mobile={{ title: (record) => rowActionsNode(record), empty: emptyText }}
+            columns={columns}
+          />
+        </>
       )}
 
       <AiProviderFormModal
-        open={adding || !!editing}
+        open={adding || Boolean(editing)}
         provider={editing}
         loading={setProvider.isPending}
         onCancel={() => {

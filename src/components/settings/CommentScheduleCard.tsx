@@ -1,17 +1,17 @@
 "use client";
 
 import { CommentOutlined } from "@ant-design/icons";
-import { InputNumber, Switch, Table, TimePicker, Typography } from "antd";
+import { InputNumber, Switch, TimePicker } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
 import PlatformBadge from "@/components/PlatformBadge";
-import { useMdUp } from "@/hooks/useMdUp";
+import LastTriggeredCell from "@/components/settings/LastTriggeredCell";
+import DataTable from "@/components/ui/DataTable";
+import { ErrorState } from "@/components/ui/EmptyState";
 import { usePagedList } from "@/hooks/usePagedList";
 import { useCommentSchedule, useSetCommentSchedule } from "@/hooks/useSettings";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { COMMENT_SUPPORTED_PLATFORMS } from "@/lib/constants";
-import { formatRelativeTime } from "@/lib/format";
 import type { CommentSchedule } from "@/lib/types";
 
 const TIME_FORMAT = "HH:mm";
@@ -19,11 +19,13 @@ const DEFAULT_RUN_TIME = "08:00";
 // Số bài nóng mỗi phim (cinemark-api kẹp trong 3-100; Threads tối đa 50).
 const DEFAULT_TOP_N = 15;
 
-// One row per platform with a comments spider, whether or not it has a
-// comment_crawl_schedules row yet - same "not configured yet" vs "broken"
-// reasoning as CrawlScheduleCard's own rowFor.
+/**
+ * Một dòng cho mỗi nền tảng có spider bình luận, kể cả khi chưa có bản ghi
+ * comment_crawl_schedules - cùng lý do với CrawlScheduleCard: "chưa cấu hình"
+ * khác với "bị hỏng", và ẩn dòng đi thì không phân biệt được hai trường hợp.
+ */
 function rowFor(platform: string, schedules: CommentSchedule[] | undefined): CommentSchedule {
-  const found = schedules?.find((s) => s.platform === platform);
+  const found = schedules?.find((schedule) => schedule.platform === platform);
   return {
     platform,
     run_time: found?.run_time ?? DEFAULT_RUN_TIME,
@@ -36,14 +38,14 @@ function rowFor(platform: string, schedules: CommentSchedule[] | undefined): Com
 
 export default function CommentScheduleCard() {
   const { t } = useTranslation();
-  const mdUp = useMdUp();
-  const { data: schedules, isLoading } = useCommentSchedule();
+  const { data: schedules, isLoading, error, refetch } = useCommentSchedule();
   const setSchedule = useSetCommentSchedule();
 
-  const rows = COMMENT_SUPPORTED_PLATFORMS.map((p) => rowFor(p, schedules));
+  const rows = COMMENT_SUPPORTED_PLATFORMS.map((platform) => rowFor(platform, schedules));
   const schedulePaging = usePagedList(rows);
   const paging = schedulePaging.paging((n) => t("tableTotal", { n: n.toLocaleString() }));
 
+  /*** Ghép bản sửa vào bản ghi rồi lưu lịch bình luận của nền tảng đó. ***/
   function persist(record: CommentSchedule, patch: Partial<CommentSchedule>) {
     setSchedule.mutate({
       platform: record.platform,
@@ -55,13 +57,18 @@ export default function CommentScheduleCard() {
     });
   }
 
-  const columns: ResponsiveColumnType<CommentSchedule>[] = [
+  /*** Dòng này có đang lưu dở không - dùng để hiện trạng thái loading đúng ô. ***/
+  function isRowSaving(record: CommentSchedule): boolean {
+    return setSchedule.isPending && setSchedule.variables?.platform === record.platform;
+  }
+
+  const columns = [
     {
       title: t("platform"),
       dataIndex: "platform",
       width: 160,
       mobilePrimary: true,
-      render: (p: string) => <PlatformBadge platform={p} size={22} />,
+      render: (platform: string) => <PlatformBadge platform={platform} size={22} />,
     },
     {
       title: t("columnRunTime"),
@@ -73,8 +80,11 @@ export default function CommentScheduleCard() {
           format={TIME_FORMAT}
           value={dayjs(record.run_time, TIME_FORMAT)}
           allowClear={false}
+          aria-label={t("columnRunTime")}
           onChange={(value: Dayjs | null) => {
-            if (!value) return;
+            if (!value) {
+              return;
+            }
             persist(record, { run_time: value.format(TIME_FORMAT) });
           }}
         />
@@ -84,14 +94,19 @@ export default function CommentScheduleCard() {
       title: t("columnCommentTopN"),
       key: "top_n",
       width: 140,
+      align: "right" as const,
       render: (_: unknown, record: CommentSchedule) => (
         <InputNumber
           size="small"
           min={3}
           max={100}
           value={record.top_n}
+          aria-label={t("columnCommentTopN")}
+          className="font-mono"
           onChange={(value) => {
-            if (value == null) return;
+            if (value == null) {
+              return;
+            }
             persist(record, { top_n: Number(value) });
           }}
         />
@@ -100,13 +115,14 @@ export default function CommentScheduleCard() {
     {
       title: t("enabled"),
       key: "enabled",
-      align: "center",
-      width: 80,
+      align: "center" as const,
+      width: 88,
       render: (_: unknown, record: CommentSchedule) => (
         <Switch
           size="small"
           checked={record.enabled}
-          loading={setSchedule.isPending && setSchedule.variables?.platform === record.platform}
+          aria-label={t("enabled")}
+          loading={isRowSaving(record)}
           onChange={(checked) => persist(record, { enabled: checked })}
         />
       ),
@@ -114,12 +130,8 @@ export default function CommentScheduleCard() {
     {
       title: t("columnLastTriggered"),
       key: "last_triggered_date",
-      render: (_: unknown, record: CommentSchedule) =>
-        record.last_triggered_date ? (
-          <span className="text-xs text-[var(--muted)]">{formatRelativeTime(record.last_triggered_date, t)}</span>
-        ) : (
-          <Typography.Text type="secondary">{t("crawlScheduleNotSet")}</Typography.Text>
-        ),
+      width: 170,
+      render: (_: unknown, record: CommentSchedule) => <LastTriggeredCell value={record.last_triggered_date} />,
     },
   ];
 
@@ -127,22 +139,15 @@ export default function CommentScheduleCard() {
     <DashboardCard
       title={<CardHeading icon={<CommentOutlined />} title={t("commentScheduleTitle")} desc={t("commentScheduleDesc")} />}
     >
-      {mdUp ? (
-        <Table
-          size="middle"
+      {error ? (
+        <ErrorState message={t("loadFailed")} retryLabel={t("retry")} onRetry={() => void refetch()} />
+      ) : (
+        <DataTable<CommentSchedule>
           loading={isLoading}
           rowKey="platform"
           dataSource={rows}
           pagination={paging}
           columns={columns}
-        />
-      ) : (
-        <MobileTable
-          loading={isLoading}
-          rowKey={(r) => r.platform}
-          dataSource={rows}
-          columns={columns}
-          pagination={paging}
         />
       )}
     </DashboardCard>

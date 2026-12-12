@@ -3,6 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Form, Input, Modal, Select, Spin } from "antd";
 import { useEffect } from "react";
+import PoolSelect, { findSinglePoolId } from "@/components/settings/PoolSelect";
+import { usePools } from "@/hooks/useSettings";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { api } from "@/lib/api";
 import { PLATFORM_META } from "@/lib/platform";
@@ -28,6 +30,7 @@ export default function AccountFormModal({
   const { t } = useTranslation();
   const [form] = Form.useForm<AccountInput>();
   const platform = Form.useWatch("platform", form);
+  const { data: pools } = usePools();
   // TikTok: cookie from a real logged-in browser (sessionid + ttwid).
   // device_id/odin_id are filled by restore/import bootstrap, not typed here.
   const isTikTok = platform === "tiktok";
@@ -64,6 +67,20 @@ export default function AccountFormModal({
       );
     }
   }, [open, account, creds, form]);
+
+  // Tạo mới: nền tảng chỉ có đúng một pool thì chọn sẵn (người dùng vẫn bỏ chọn được).
+  useEffect(() => {
+    if (!open || account) {
+      return;
+    }
+    if (form.getFieldValue("pool_id")) {
+      return;
+    }
+    const singlePoolId = findSinglePoolId(pools, platform);
+    if (singlePoolId) {
+      form.setFieldValue("pool_id", singlePoolId);
+    }
+  }, [open, account, pools, platform, form]);
 
   return (
     <Modal
@@ -107,7 +124,14 @@ export default function AccountFormModal({
       <Spin spinning={editing && credsLoading}>
       <Form form={form} layout="vertical" requiredMark={false}>
         <Form.Item name="platform" label={t("platform")} rules={[{ required: true }]}>
-          <Select options={PLATFORM_OPTIONS} disabled={!!account} />
+          <Select
+            options={PLATFORM_OPTIONS}
+            disabled={!!account}
+            onChange={() => form.setFieldValue("pool_id", null)}
+          />
+        </Form.Item>
+        <Form.Item name="pool_id" label={t("poolLabel")} extra={t("poolFieldHintAccount")}>
+          <PoolSelect platform={platform} />
         </Form.Item>
         <Form.Item
           name="account_id"

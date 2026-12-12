@@ -6,22 +6,17 @@ import DashboardCard from "@/components/DashboardCard";
 import { SkelBlock } from "@/components/PageSkeleton";
 
 /**
- * The one KPI card.
+ * Một ô số liệu (KPI) kiểu bàn điều khiển.
  *
- * Every number in the app that deserves its own tile uses this component, so
- * the four Overview KPIs, the Queue KPIs and the Logs KPIs are visually
- * identical: same height, same type scale, same label position.
- *
- * Colour is semantic only - a neutral accent for the normal case, and
- * warning/danger reserved for a metric that is actually off. Numbers should
- * never compete with the error banner for attention.
+ * Nhãn nhỏ viết hoa ở trên, số lớn dạng mono + tabular-nums ở dưới - số
+ * không nhảy cột khi giá trị đổi. Màu là ngữ nghĩa, không trang trí: chỉ
+ * cảnh báo/lỗi mới được tô, số bình thường dùng màu chữ chính.
  */
 export default function StatCard({
   title,
   value,
   suffix,
   icon,
-  color,
   loading,
   tone,
   delta,
@@ -32,29 +27,30 @@ export default function StatCard({
   value: number | string;
   suffix?: string;
   icon?: ReactNode;
-  color?: string;
   loading?: boolean;
-  tone?: "danger" | "warning";
+  tone?: "danger" | "warning" | "ok";
   delta?: ReactNode;
   hint?: ReactNode;
   href?: string;
 }) {
   const accent =
-    tone === "danger" ? "var(--danger)" : tone === "warning" ? "var(--warn)" : (color ?? "var(--accent)");
+    tone === "danger"
+      ? "var(--danger)"
+      : tone === "warning"
+        ? "var(--warn)"
+        : tone === "ok"
+          ? "var(--accent-deep)"
+          : "var(--ink)";
 
   const card = (
     <DashboardCard className={`h-full w-full ${href ? "cursor-pointer" : ""}`}>
-      <div className="flex h-full flex-col justify-between gap-3">
-        <div className="flex min-w-0 items-start justify-between gap-3">
+      <div className="flex h-full min-w-0 flex-col justify-between gap-2">
+        <div className="flex min-w-0 items-center justify-between gap-2">
           <span className="micro-label truncate-1" title={title}>
             {title}
           </span>
           {icon ? (
-            <span
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[13px]"
-              style={{ background: `color-mix(in srgb, ${accent} 14%, transparent)`, color: accent }}
-              aria-hidden
-            >
+            <span className="shrink-0 text-[12px] text-[var(--muted)]" aria-hidden>
               {icon}
             </span>
           ) : null}
@@ -62,32 +58,32 @@ export default function StatCard({
         <div className="min-w-0">
           {loading ? (
             <>
-              <SkelBlock className="h-7 w-24" />
-              <SkelBlock className="mt-2 h-3 w-16" />
+              <SkelBlock className="h-6 w-20" />
+              <SkelBlock className="mt-2 h-2.5 w-14" />
             </>
           ) : (
             <>
               <div className="flex min-w-0 items-baseline gap-1.5">
                 <span
-                  className="text-[26px] leading-none font-semibold tracking-tight tabular-nums"
-                  style={{ color: tone ? accent : "var(--ink)" }}
+                  className="font-mono text-[24px] leading-none font-semibold tracking-tight tabular-nums"
+                  style={{ color: accent }}
                 >
                   {typeof value === "number" ? value.toLocaleString() : value}
                 </span>
-                {suffix ? (
-                  <span className="text-[13px] font-medium text-[var(--muted)]">{suffix}</span>
-                ) : null}
+                {suffix ? <span className="text-[11.5px] font-medium text-[var(--muted)]">{suffix}</span> : null}
               </div>
-              {delta ? <div className="mt-2">{delta}</div> : null}
+              {delta ? <div className="mt-1.5">{delta}</div> : null}
               {hint ? (
                 <div
-                  className={`mt-1 text-[11.5px] leading-snug ${
-                    tone === "danger"
-                      ? "text-[var(--danger)]"
-                      : tone === "warning"
-                        ? "text-[var(--warn)]"
-                        : "text-[var(--muted)]"
-                  }`}
+                  className="mt-1 text-[11px] leading-snug"
+                  style={{
+                    color:
+                      tone === "danger"
+                        ? "var(--danger)"
+                        : tone === "warning"
+                          ? "var(--warn)"
+                          : "var(--muted)",
+                  }}
                 >
                   {hint}
                 </div>
@@ -99,7 +95,9 @@ export default function StatCard({
     </DashboardCard>
   );
 
-  if (!href || loading) return card;
+  if (!href || loading) {
+    return card;
+  }
   return (
     <Link href={href} className="block h-full text-inherit no-underline">
       {card}

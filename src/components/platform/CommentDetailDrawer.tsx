@@ -11,11 +11,10 @@ import { formatRelativeTime } from "@/lib/format";
 import type { CommentWithPost } from "@/lib/types";
 
 /**
- * The full comment record.
+ * Toàn bộ bản ghi của một bình luận.
  *
- * The list view clamps the message to two lines and hides the author id,
- * the post id and the raw parent ids - everything a reviewer needs when
- * they have to escalate or reconcile a record lives here instead.
+ * Bảng danh sách chỉ hiện hai dòng đầu và ẩn id tác giả, id bài, id cha thô -
+ * mọi thứ người kiểm duyệt cần khi phải báo cáo hay đối chiếu nằm ở đây.
  */
 export default function CommentDetailDrawer({
   comment,

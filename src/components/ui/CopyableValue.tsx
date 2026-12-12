@@ -26,7 +26,7 @@ export default function CopyableValue({
   }
   const text = String(value);
   return (
-    <Tooltip title={text} styles={{ root: { maxWidth: 420 } }}>
+    <Tooltip title={<span className="font-mono break-all">{text}</span>} styles={{ root: { maxWidth: 480 } }}>
       <span
         className={`truncate-1 ${mono ? "font-mono" : ""} ${className}`}
         style={maxWidth === undefined ? undefined : { maxWidth, display: "inline-block", verticalAlign: "bottom" }}

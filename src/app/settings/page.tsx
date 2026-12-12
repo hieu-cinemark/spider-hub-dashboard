@@ -1,6 +1,6 @@
 "use client";
 
-import { ClockCircleOutlined, FilterOutlined, GlobalOutlined, KeyOutlined, RobotOutlined } from "@ant-design/icons";
+import { ClockCircleOutlined, ClusterOutlined, FilterOutlined, GlobalOutlined, KeyOutlined, RobotOutlined } from "@ant-design/icons";
 import { Tabs } from "antd";
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
@@ -16,6 +16,10 @@ import { TabSkeleton } from "@/components/PageSkeleton";
 // nạp động: bundle ban đầu của /settings chỉ còn phần khung + tab mặc
 // định, các tab còn lại tải sau khi người dùng bấm vào.
 const ProxiesTable = dynamic(() => import("@/components/settings/ProxiesTable"), {
+  ssr: false,
+  loading: () => <TabSkeleton />,
+});
+const PoolsTable = dynamic(() => import("@/components/settings/PoolsTable"), {
   ssr: false,
   loading: () => <TabSkeleton />,
 });
@@ -121,6 +125,19 @@ export default function SettingsPage() {
                 <ProxiesTable />
                 <ProxyProvidersCard />
                 <ProxySettingsCard />
+              </div>
+            ),
+          },
+          {
+            key: "pools",
+            label: (
+              <span className="inline-flex items-center gap-2">
+                <ClusterOutlined /> {t("tabPools")}
+              </span>
+            ),
+            children: (
+              <div className="animate-fade-in-up">
+                <PoolsTable />
               </div>
             ),
           },

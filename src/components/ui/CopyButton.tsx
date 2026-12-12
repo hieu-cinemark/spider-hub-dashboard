@@ -26,9 +26,12 @@ export default function CopyButton({
   const { message } = App.useApp();
   const [copied, setCopied] = useState(false);
 
-  if (value === null || value === undefined || value === "") return null;
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
   const text = String(value);
 
+  /** Chép giá trị vào clipboard, có đường dự phòng cho trình duyệt không cấp quyền. */
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);

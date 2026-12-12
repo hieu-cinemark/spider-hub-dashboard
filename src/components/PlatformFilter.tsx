@@ -8,12 +8,12 @@ import { useTranslation } from "@/i18n/LocaleProvider";
 export const ALL_PLATFORM_QUERY = "all";
 
 /**
- * The platform filter row.
+ * Hàng lọc theo nền tảng.
  *
- * Each platform chip wears that platform's own brand colour (Facebook blue,
- * TikTok cyan, YouTube red...), so the row doubles as a legend: you can tell
- * at a glance which platforms the current view is scoped to, and the chip
- * that is selected is obvious without reading any text.
+ * Mỗi chip mang màu nhận diện của nền tảng đó nên cả hàng vừa là bộ lọc vừa
+ * là chú giải: nhìn một cái là biết đang xem nền tảng nào, chip đang chọn
+ * nổi bật mà không cần đọc chữ. Trên điện thoại cả hàng cuộn ngang trong
+ * chính nó, không đẩy trang rộng ra.
  */
 export default function PlatformFilter({
   value,
@@ -30,7 +30,7 @@ export default function PlatformFilter({
   const total = counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : undefined;
 
   return (
-    <div className="filter-bar-scroll">
+    <div className="filter-bar-scroll w-full min-w-0 md:w-auto">
       <FilterChip
         active={value === ALL_PLATFORM_QUERY}
         icon={<AppstoreOutlined />}

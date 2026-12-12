@@ -20,7 +20,7 @@ export default function SharedPostCard({ quoted }: { quoted?: QuotedPost | null 
         {quoted.author ? (
           <span className="truncate-1 text-[12px] font-semibold text-[var(--ink-soft)]">{quoted.author}</span>
         ) : null}
-        <span className="line-clamp-2 text-[13px] leading-[1.5] whitespace-pre-line text-[var(--ink-soft)]">
+        <span className="line-clamp-2 font-prose text-[13px] leading-[1.55] whitespace-pre-line text-[var(--ink-soft)]">
           {quoted.content || "—"}
         </span>
       </div>

@@ -1,24 +1,25 @@
 "use client";
 
 import { LinkOutlined, MessageOutlined } from "@ant-design/icons";
-import { Button, Empty, Modal, Table } from "antd";
+import { Button, Modal } from "antd";
 import EngagementMetrics from "@/components/EngagementMetrics";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
-import PlatformBadge from "@/components/PlatformBadge";
-import { PostMediaThumb, UserAvatar } from "@/components/UserAvatar";
 import Hint from "@/components/Hint";
+import { type ResponsiveColumnType } from "@/components/MobileTable";
+import PlatformBadge from "@/components/PlatformBadge";
 import SharedPostCard from "@/components/SharedPostCard";
-import {
-  useRunCommentsBulk,
-  useTopPostsByKeyword,
-  useTopPostsByMovie,
-} from "@/hooks/useStats";
-import { useIsMobile } from "@/hooks/useMediaQuery";
+import DataTable from "@/components/ui/DataTable";
+import EmptyState, { ErrorState } from "@/components/ui/EmptyState";
+import { PostMediaThumb, UserAvatar } from "@/components/UserAvatar";
+import { useRunCommentsBulk, useTopPostsByKeyword, useTopPostsByMovie } from "@/hooks/useStats";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { TOP_POSTS_COMMENT_PLATFORMS, TOP_POSTS_LIMIT } from "@/lib/constants";
 import { formatRelativeTime } from "@/lib/format";
 import type { Post } from "@/lib/types";
 
+/**
+ * Modal "top bài viết" của một từ khoá hoặc một phim: bảng bài nổi bật
+ * kèm nút xếp hàng cào bình luận cho toàn bộ danh sách.
+ */
 export default function TopPostsModal({
   keywordId,
   movieId,
@@ -33,10 +34,9 @@ export default function TopPostsModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
   const byKeyword = useTopPostsByKeyword(keywordId ?? undefined);
   const byMovie = useTopPostsByMovie(movieId ?? undefined);
-  const { data, isLoading } = movieId ? byMovie : byKeyword;
+  const { data, isLoading, isError, refetch } = movieId ? byMovie : byKeyword;
   const runCommentsBulk = useRunCommentsBulk();
   const items = data?.items ?? [];
   const commentTargets = items.filter((post) =>
@@ -44,38 +44,38 @@ export default function TopPostsModal({
   );
   const showCommentsButton =
     commentTargets.length > 0 &&
-    (platform == null ||
-      (TOP_POSTS_COMMENT_PLATFORMS as readonly string[]).includes(platform));
+    (platform == null || (TOP_POSTS_COMMENT_PLATFORMS as readonly string[]).includes(platform));
 
   const columns: ResponsiveColumnType<Post>[] = [
     {
       title: t("platform"),
-      dataIndex: "platform",
+      key: "platform",
       width: 128,
       mobileHidden: true,
-      render: (p: string) => <PlatformBadge platform={p} size={22} />,
+      render: (_: unknown, record: Post) => <PlatformBadge platform={record.platform} size={22} />,
     },
     {
       title: t("columnContent"),
       dataIndex: "content",
       mobilePrimary: true,
-      render: (v: string | null, record: Post) => (
+      render: (value: string | null, record: Post) => (
         <div className="flex min-w-0 items-start gap-3.5">
-          <PostMediaThumb mediaUrl={record.media_url} mediaType={record.media_type} alt={v} size={88} />
+          <PostMediaThumb mediaUrl={record.media_url} mediaType={record.media_type} alt={value} size={88} />
           <div className="cell-stack min-w-0 flex-1">
-            <div className="flex items-start gap-2">
-              <span className="cell-primary whitespace-pre-line break-words">{v || "—"}</span>
-              {record.url && (
+            <div className="flex min-w-0 items-start gap-2">
+              <span className="cell-primary font-prose min-w-0 flex-1 whitespace-pre-line break-words">{value || "—"}</span>
+              {record.url ? (
                 <a
                   href={record.url}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(event) => event.stopPropagation()}
                   className="mt-0.5 flex shrink-0 items-center text-[var(--accent)]"
+                  aria-label={t("openOriginal")}
                 >
                   <LinkOutlined />
                 </a>
-              )}
+              ) : null}
             </div>
             <SharedPostCard quoted={record.quoted} />
           </div>
@@ -85,11 +85,13 @@ export default function TopPostsModal({
     {
       title: t("columnAuthor"),
       dataIndex: "author",
-      width: 148,
-      render: (v: string | null) => (
+      width: 160,
+      render: (value: string | null) => (
         <div className="flex min-w-0 items-center gap-2">
-          <UserAvatar name={v} size={28} />
-          <span className="cell-primary block break-words">{v || "—"}</span>
+          <UserAvatar name={value} size={28} />
+          <span className="cell-primary block min-w-0 break-words" title={value ?? undefined}>
+            {value || "—"}
+          </span>
         </div>
       ),
     },
@@ -109,11 +111,11 @@ export default function TopPostsModal({
       title: t("columnScraped"),
       dataIndex: "scraped_at",
       width: 128,
-      render: (v: string) => (
-        <span className="cell-meta">{formatRelativeTime(v, t)}</span>
-      ),
+      render: (value: string) => <span className="cell-meta whitespace-nowrap">{formatRelativeTime(value, t)}</span>,
     },
   ];
+
+  const emptyState = <EmptyState compact description={t("noTopPostsYet")} />;
 
   return (
     <Modal
@@ -163,31 +165,32 @@ export default function TopPostsModal({
         ) : null}
       </div>
       <div className="min-h-0 flex-1 overflow-auto pr-1">
-        {isMobile ? (
-          <MobileTable
+        {isError ? (
+          <ErrorState
+            message={t("loadFailed")}
+            onRetry={() => {
+              void refetch();
+            }}
+            retryLabel={t("retry")}
+          />
+        ) : (
+          <DataTable<Post>
             rowKey="id"
             loading={isLoading}
             dataSource={items}
+            className="data-table-roomy"
+            pagination={{
+              pageSize: 20,
+              hideOnSinglePage: true,
+              showTotal: (total) => t("postsTotal", { n: total.toLocaleString() }),
+              showSizeChanger: false,
+            }}
+            locale={{ emptyText: emptyState }}
+            mobile={{
+              empty: emptyState,
+            }}
             columns={columns}
-            empty={<Empty description={t("noTopPostsYet")} />}
           />
-        ) : (
-        <Table<Post>
-          size="middle"
-          rowKey="id"
-          loading={isLoading}
-          dataSource={items}
-          className="data-table data-table-roomy"
-          locale={{ emptyText: <Empty description={t("noTopPostsYet")} /> }}
-          pagination={{
-            pageSize: 20,
-            hideOnSinglePage: true,
-            showTotal: (total) => t("postsTotal", { n: total.toLocaleString() }),
-            showSizeChanger: false,
-          }}
-          tableLayout="fixed"
-          columns={columns}
-        />
         )}
       </div>
     </Modal>

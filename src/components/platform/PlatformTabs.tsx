@@ -1,7 +1,7 @@
 "use client";
 
 import { AppstoreOutlined, ReloadOutlined } from "@ant-design/icons";
-import { Alert, App, Badge, Button, Tabs, Tooltip, Typography } from "antd";
+import { Alert, App, Button, Tabs, Tooltip, Typography } from "antd";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CrawlHealthBanner from "@/components/CrawlHealthBanner";
@@ -9,11 +9,16 @@ import { useCrawlHealth } from "@/hooks/useCrawlHealth";
 import { useQueryParam } from "@/hooks/useQueryParam";
 import { usePlatformStats } from "@/hooks/useStats";
 import { useTranslation } from "@/i18n/LocaleProvider";
+import StatusBadge from "@/components/ui/StatusBadge";
 import { PLATFORM_META, PlatformIcon, platformLabel } from "@/lib/platform";
 import AllPlatformsOverview from "./AllPlatformsOverview";
 import PlatformDetail from "./PlatformDetail";
 import TikTokPlatformView from "./TikTokPlatformView";
 
+/**
+ * Trang nền tảng: một tab "Tổng quan" cho toàn hệ thống và một tab cho từng
+ * nền tảng (TikTok có thêm sub-tab Omar).
+ */
 export default function PlatformTabs() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -27,24 +32,27 @@ export default function PlatformTabs() {
     new Set([...Object.keys(PLATFORM_META), ...(stats ?? []).map((s) => s.platform)]),
   );
 
-  // Refetches *everything currently on screen* right now, ignoring
-  // staleTime: counts, every chart, the funnel, queue/Kafka/ops panels,
-  // accounts, the alert bell, and the active platform tab's keyword table.
-  // It used to invalidate a hand-picked list of five keys (half the page
-  // never refreshed) with no spinner, so a click looked like a no-op.
+  /**
+   * Nạp lại toàn bộ query đang hiển thị (bỏ qua staleTime) và báo kết quả:
+   * số liệu, biểu đồ, phễu, hàng đợi/Kafka/ops, tài khoản, chuông cảnh báo
+   * và bảng từ khoá của tab đang mở.
+   */
   async function refreshAll() {
     setRefreshing(true);
     const startedAt = Date.now();
     try {
-      // refetchQueries never rejects (throwOnError defaults to false) - a
-      // failed panel shows up as a query whose error landed after startedAt.
+      // refetchQueries không bao giờ reject (throwOnError mặc định false) - một
+      // panel lỗi hiện ra như query có error rơi sau mốc startedAt.
       await queryClient.refetchQueries({ type: "active" }, { cancelRefetch: true });
       const failed = queryClient
         .getQueryCache()
         .findAll({ type: "active" })
         .some((query) => query.state.status === "error" && query.state.errorUpdatedAt >= startedAt);
-      if (failed) message.warning({ content: t("refreshAllFailed"), key: "refresh-all" });
-      else message.success({ content: t("refreshDone"), key: "refresh-all", duration: 1.5 });
+      if (failed) {
+        message.warning({ content: t("refreshAllFailed"), key: "refresh-all" });
+      } else {
+        message.success({ content: t("refreshDone"), key: "refresh-all", duration: 1.5 });
+      }
     } finally {
       setRefreshing(false);
     }
@@ -61,7 +69,7 @@ export default function PlatformTabs() {
           <div className="flex items-center gap-2">
             {dataUpdatedAt > 0 && (
               <Tooltip title={new Date(dataUpdatedAt).toLocaleString()}>
-                <Typography.Text className="text-xs font-medium tabular-nums text-[var(--ink-soft)]">
+                <Typography.Text className="text-[11.5px] font-medium tabular-nums text-[var(--ink-soft)]">
                   {t("statsUpdatedAt", {
                     time: new Date(dataUpdatedAt).toLocaleTimeString(undefined, { hour12: false }),
                   })}
@@ -89,11 +97,15 @@ export default function PlatformTabs() {
             return {
               key: platform,
               label: (
-                <span className="inline-flex items-center gap-2">
+                <span className="inline-flex min-w-0 items-center gap-2">
                   <PlatformIcon platform={platform} />
-                  {platformLabel(platform)}
-                  {errorCount > 0 && <Badge overflowCount={99} count={errorCount} size="small" />}
-                  {errorCount === 0 && (issues?.warnings ?? 0) > 0 && <Badge status="warning" />}
+                  <span className="truncate-1" title={platformLabel(platform)}>
+                    {platformLabel(platform)}
+                  </span>
+                  {errorCount > 0 ? (
+                    <StatusBadge tone="danger">{`[${errorCount > 99 ? "99+" : errorCount}]`}</StatusBadge>
+                  ) : null}
+                  {errorCount === 0 && (issues?.warnings ?? 0) > 0 ? <StatusBadge tone="warning" /> : null}
                 </span>
               ),
               children: (

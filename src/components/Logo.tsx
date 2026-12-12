@@ -1,17 +1,21 @@
 import Image from "next/image";
 
-// public/logo.png is a reconstructed asset - the original upload
-// (public/logo.jpeg) had no real alpha channel and a checkerboard
-// "transparency preview" pattern baked into the pixels by whatever tool
-// exported it, both smeared together by JPEG compression. It's rebuilt
-// from that file (blur to kill the fine checker noise without losing the
-// silhouette, then threshold) into a proper white-on-transparent PNG. A
-// dark badge behind it (not a white one) is what makes it read clearly on
-// both the dark sidebar and the light login screen.
+/**
+ * Logo Spider Hub: huy hiệu nền tối, ảnh PNG trắng trong suốt ở giữa.
+ *
+ * public/logo.png được dựng lại từ public/logo.jpeg gốc (file JPEG không có
+ * alpha thật, lại bị công cụ xuất nhúng sẵn hoa văn bàn cờ "xem trước trong
+ * suốt" vào pixel) - làm mờ để diệt nhiễu bàn cờ rồi ngưỡng hoá, còn lại
+ * silhouette trắng trên nền trong suốt. Vì ảnh là chữ trắng nên phải có một
+ * huy hiệu nền tối phía sau để đọc được ở cả thanh bên tối lẫn màn đăng nhập
+ * sáng. Không dùng bóng đổ - chiều sâu thể hiện bằng viền mảnh.
+ */
 export default function Logo({ size = 36, animate = false }: { size?: number; animate?: boolean }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-2xl bg-[#12141a] shadow-sm ${animate ? "animate-logo-float" : ""}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-[10px] border border-[var(--line-strong)] bg-[var(--paper-deep)] ${
+        animate ? "animate-logo-float" : ""
+      }`}
       style={{ width: size, height: size, padding: size * 0.16 }}
     >
       <Image
@@ -20,7 +24,7 @@ export default function Logo({ size = 36, animate = false }: { size?: number; an
         width={size}
         height={size}
         className="h-full w-full object-contain"
-        priority
+        loading="eager"
       />
     </span>
   );

@@ -13,6 +13,11 @@ import type {
   AiProviderInput,
   AiSettings,
   AiSettingsInput,
+  ProxyPool,
+  ProxyPoolCreateInput,
+  ProxyPoolDeleteResult,
+  ProxyPoolMembersInput,
+  ProxyPoolUpdateInput,
   ProxyProvider,
   ProxyProviderInput,
   ProxySettings,
@@ -256,6 +261,16 @@ export const api = {
   updateProxy: (id: number, input: ProxyInput) =>
     request<Proxy>(`/settings/proxies/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
   deleteProxy: (id: number) => request<{ ok: boolean }>(`/settings/proxies/${id}`, { method: "DELETE" }),
+
+  // Pool tài khoản + proxy (cinemark-api /settings/proxy-pools).
+  proxyPools: () => request<ProxyPool[]>("/settings/proxy-pools"),
+  createProxyPool: (input: ProxyPoolCreateInput) =>
+    request<ProxyPool>("/settings/proxy-pools", { method: "POST", body: JSON.stringify(input) }),
+  updateProxyPool: (id: string, input: ProxyPoolUpdateInput) =>
+    request<ProxyPool>(`/settings/proxy-pools/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+  setProxyPoolMembers: (id: string, input: ProxyPoolMembersInput) =>
+    request<ProxyPool>(`/settings/proxy-pools/${id}/members`, { method: "PUT", body: JSON.stringify(input) }),
+  deleteProxyPool: (id: string) => request<ProxyPoolDeleteResult>(`/settings/proxy-pools/${id}`, { method: "DELETE" }),
 
   // Settings: filter_keywords (Supabase, see cinemark-api's
   // app/services/platform_config_db.py) - movie-relevant vs spam/off-topic

@@ -1,13 +1,15 @@
 "use client";
 
-import { CheckCircleFilled, RobotOutlined } from "@ant-design/icons";
-import { Alert, Space, Tag, Typography } from "antd";
+import { RobotOutlined } from "@ant-design/icons";
+import { Alert } from "antd";
 import { SkelBlock } from "@/components/PageSkeleton";
 import { useAccounts } from "@/hooks/useSettings";
 import { useTokenStatus } from "@/hooks/useTokenStatus";
+import StatusBadge from "@/components/ui/StatusBadge";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { platformLabel } from "@/lib/platform";
 
+/*** Đổi số giây còn lại thành chuỗi "3h 12m" / "12m" cho dễ đọc. ***/
 function formatTtl(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
@@ -30,7 +32,9 @@ export default function TokenStatusBadge({ platform }: { platform: string }) {
     (a) => a.platform === platform && (a.account_id === data?.account || a.email === data?.account),
   );
 
-  if (isLoading || !data) return <SkelBlock className="h-8 w-40 rounded-lg" />;
+  if (isLoading || !data) {
+    return <SkelBlock className="h-6 w-36" />;
+  }
 
   if (!data.valid) {
     return (
@@ -38,7 +42,7 @@ export default function TokenStatusBadge({ platform }: { platform: string }) {
         type="error"
         showIcon
         className="crawl-alert-error !mb-0"
-        message={t("sessionExpired", { platform: platformLabel(platform) })}
+        title={t("sessionExpired", { platform: platformLabel(platform) })}
         description={
           <div className="flex flex-col gap-1">
             {data.account && <span>{t("accountLabel", { account: data.account })}</span>}
@@ -56,16 +60,14 @@ export default function TokenStatusBadge({ platform }: { platform: string }) {
   }
 
   return (
-    <Space size="small">
-      <Tag icon={<CheckCircleFilled />} color="success">
-        {t("sessionValid", { platform: platformLabel(platform) })}
-      </Tag>
-      {data.account && (
-        <Typography.Text type="secondary" className="text-xs">
+    <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      <StatusBadge tone="ok">{t("sessionValid", { platform: platformLabel(platform) })}</StatusBadge>
+      {data.account ? (
+        <span className="min-w-0 font-mono text-[11px] text-[var(--muted)]">
           {t("accountLabel", { account: data.account })}
           {data.expires_in_seconds != null ? t("expiresIn", { ttl: formatTtl(data.expires_in_seconds) }) : ""}
-        </Typography.Text>
-      )}
-    </Space>
+        </span>
+      ) : null}
+    </span>
   );
 }

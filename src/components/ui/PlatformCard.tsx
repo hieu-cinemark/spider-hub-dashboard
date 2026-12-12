@@ -8,9 +8,9 @@ import { formatRelativeTime } from "@/lib/format";
 import { useTranslation } from "@/i18n/LocaleProvider";
 
 /**
- * One card per platform - Facebook, Threads, TikTok, YouTube all get the
- * exact same structure, so the eye can scan the row and compare platforms
- * without re-learning a different layout each time.
+ * Một thẻ cho mỗi nền tảng - Facebook, Threads, TikTok, YouTube dùng đúng
+ * cùng một bố cục, để mắt quét cả hàng và so sánh mà không phải học lại
+ * cách đọc từng loại thẻ.
  */
 export default function PlatformCard({
   platform,
@@ -48,7 +48,7 @@ export default function PlatformCard({
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--paper-deep)] text-[15px]">
             <PlatformIcon platform={platform} />
           </span>
-          <span className="truncate-1 text-[13.5px] font-semibold text-[var(--ink)]">
+          <span className="truncate-1 text-[13.5px] font-semibold text-[var(--ink)]" title={platformLabel(platform)}>
             {platformLabel(platform)}
           </span>
         </div>
@@ -81,7 +81,14 @@ export default function PlatformCard({
       </div>
 
       <div className="mt-3 border-t border-[var(--line)] pt-2 text-[11.5px] text-[var(--muted)]">
-        <span className="truncate-1" title={lastScrapedAt ?? undefined}>
+        <span
+          className="truncate-1"
+          title={
+            lastScrapedAt
+              ? `${t("lastCollection")} ${new Date(lastScrapedAt).toLocaleString()}`
+              : t("lastCollection")
+          }
+        >
           {t("lastCollection")} {formatRelativeTime(lastScrapedAt, t)}
           {stale ? ` · ${t("crawlIssueStale")}` : ""}
         </span>

@@ -1,9 +1,11 @@
 "use client";
 
 import { RadarChartOutlined, WarningFilled } from "@ant-design/icons";
-import { Empty, Progress, Tag, Tooltip } from "antd";
+import { Progress, Tooltip } from "antd";
 import { useMemo } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
+import EmptyState, { ErrorState } from "@/components/ui/EmptyState";
+import StatusBadge, { type StatusTone } from "@/components/ui/StatusBadge";
 import { useKafkaLag } from "@/hooks/useJobs";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { PlatformIcon, platformLabel } from "@/lib/platform";
@@ -11,39 +13,103 @@ import type { KafkaLagEntry } from "@/lib/types";
 
 const KAFKA_LAG_PLATFORMS = new Set(["facebook", "threads", "tiktok", "youtube"]);
 
-// Above this many unprocessed messages a queue is treated as "not
-// draining" rather than a normal in-flight burst - crawl/ingest queues sit
-// at 0-100 in steady state, so 1k means the consumer is down or wedged
-// (e.g. lake_writer not restarted after a deploy).
+// Trên ngưỡng này, một hàng đợi bị coi là "không rút được" thay vì một đợt
+// dồn bình thường - hàng cào/ingest lúc ổn định chỉ 0-100, nên 1k nghĩa là
+// consumer chết hoặc kẹt (vd lake_writer chưa restart sau deploy).
 export const KAFKA_LAG_ALERT = 1_000;
 
-// Mốc "đang ổn" để vẽ thanh tiến trình tương đối. Trên thang tuyến
-// tính tới 1k, một hàng đang ổn (0-100 tin nhắn) chỉ chiếm 10% bề
-// rộng - nhìn sẽ như đang không có gì. Thang sqrt giữ phần "lớn" đọc
-// được mà vẫn thấy rõ hàng đang chạy bình thường.
+/**
+ * Mốc "đang ổn" để vẽ thanh tiến trình tương đối. Trên thang tuyến tính tới
+ * 1k, một hàng đang ổn (0-100 tin nhắn) chỉ chiếm 10% bề rộng - nhìn sẽ như
+ * đang không có gì. Thang sqrt giữ phần "lớn" đọc được mà vẫn thấy rõ hàng
+ * đang chạy bình thường.
+ */
 function lagPercent(lag: number): number {
-  if (lag <= 0) return 0;
+  if (lag <= 0) {
+    return 0;
+  }
   return Math.min(100, Math.round(Math.sqrt(lag / KAFKA_LAG_ALERT) * 100));
 }
 
+/*** Nền tảng của một hàng Kafka, hoặc `null` khi hàng đó không thuộc nền tảng nào. ***/
 function kafkaLagPlatform(label: string): string | null {
-  return KAFKA_LAG_PLATFORMS.has(label) ? label : null;
+  if (KAFKA_LAG_PLATFORMS.has(label)) {
+    return label;
+  }
+  return null;
 }
 
+/*** Nhãn người đọc của một hàng Kafka (tên topic thô được dịch lại). ***/
 export function kafkaLagLabel(t: ReturnType<typeof useTranslation>["t"], label: string): string {
-  if (label === "ingest_posts") return t("kafkaLagIngestPosts");
-  if (label === "ingest_comments") return t("kafkaLagIngestComments");
-  if (label === "lake_posts") return t("kafkaLagLakePosts");
-  if (label === "lake_comments") return t("kafkaLagLakeComments");
-  if (KAFKA_LAG_PLATFORMS.has(label)) return t("kafkaLagCrawl", { platform: platformLabel(label) });
+  if (label === "ingest_posts") {
+    return t("kafkaLagIngestPosts");
+  }
+  if (label === "ingest_comments") {
+    return t("kafkaLagIngestComments");
+  }
+  if (label === "lake_posts") {
+    return t("kafkaLagLakePosts");
+  }
+  if (label === "lake_comments") {
+    return t("kafkaLagLakeComments");
+  }
+  if (KAFKA_LAG_PLATFORMS.has(label)) {
+    return t("kafkaLagCrawl", { platform: platformLabel(label) });
+  }
   return label;
 }
 
+/**
+ * Tông màu và màu thanh của một hàng: lỗi đọc không được là trung tính,
+ * tắc hàng đợi là đỏ, còn hàng đợi đang có tin nhắn là hổ phách.
+ */
+function lagTone(row: KafkaLagEntry): StatusTone {
+  if (row.error) {
+    return "neutral";
+  }
+  if ((row.lag ?? 0) >= KAFKA_LAG_ALERT) {
+    return "danger";
+  }
+  if ((row.lag ?? 0) > 0) {
+    return "warning";
+  }
+  return "ok";
+}
+
+/** Màu thanh tiến trình, lấy từ token ngữ nghĩa (không dùng mã màu cứng). */
+function lagBarColor(tone: StatusTone): string {
+  if (tone === "danger") {
+    return "var(--danger)";
+  }
+  if (tone === "warning") {
+    return "var(--warn)";
+  }
+  if (tone === "ok") {
+    return "var(--ok)";
+  }
+  return "var(--muted)";
+}
+
+/*** Tông màu tổng của cả dải: có hàng tắc là đỏ, còn tồn đọng là hổ phách. ***/
+function globalTone(stuck: number, totalLag: number): StatusTone {
+  if (stuck > 0) {
+    return "danger";
+  }
+  if (totalLag > 0) {
+    return "warning";
+  }
+  return "ok";
+}
+
+/**
+ * Dải backlog Kafka: số tin nhắn thật chưa xử lý của từng hàng đợi, hàng
+ * tắc nhất đứng đầu - để một consumer chết là thứ đọc thấy ngay.
+ */
 export default function KafkaLagStrip() {
   const { t } = useTranslation();
-  const { data, isLoading } = useKafkaLag();
+  const { data, isLoading, isError, refetch } = useKafkaLag();
 
-  // Worst backlog first, so a stuck consumer is the first thing you read.
+  // Ứ đọng nhiều nhất lên đầu, để một consumer bị kẹt là thứ đọc thấy trước.
   const rows: KafkaLagEntry[] = useMemo(
     () => [...(data ?? [])].sort((a, b) => (b.lag ?? -1) - (a.lag ?? -1)),
     [data],
@@ -51,34 +117,31 @@ export default function KafkaLagStrip() {
 
   const totalLag = rows.reduce((sum, row) => sum + (row.lag ?? 0), 0);
   const stuck = rows.filter((row) => !row.error && (row.lag ?? 0) >= KAFKA_LAG_ALERT).length;
+  const totalTone = globalTone(stuck, totalLag);
 
   return (
     <DashboardCard
       loading={isLoading}
-      title={
-        <CardHeading
-          icon={<RadarChartOutlined />}
-          title={t("kafkaLagTitle")}
-          desc={t("kafkaLagDesc")}
-        />
-      }
+      title={<CardHeading icon={<RadarChartOutlined />} title={t("kafkaLagTitle")} desc={t("kafkaLagDesc")} />}
       extra={
         rows.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            <Tag className="!mr-0 tabular-nums" color={totalLag > 0 ? "gold" : "success"}>
-              {t("kafkaLagTotal", { n: totalLag.toLocaleString() })}
-            </Tag>
-            {stuck > 0 ? (
-              <Tag color="error" className="!mr-0">
-                {t("kafkaLagStuckCount", { n: stuck })}
-              </Tag>
-            ) : null}
+            <StatusBadge tone={totalTone}>{t("kafkaLagTotal", { n: totalLag.toLocaleString() })}</StatusBadge>
+            {stuck > 0 ? <StatusBadge tone="danger">{t("kafkaLagStuckCount", { n: stuck })}</StatusBadge> : null}
           </div>
         ) : undefined
       }
     >
-      {rows.length === 0 ? (
-        <Empty description={t("kafkaLagUnavailable")} />
+      {isError ? (
+        <ErrorState
+          message={t("loadFailed")}
+          onRetry={() => {
+            void refetch();
+          }}
+          retryLabel={t("retry")}
+        />
+      ) : rows.length === 0 ? (
+        <EmptyState compact description={t("kafkaLagUnavailable")} />
       ) : (
         <div className="flex flex-col gap-1.5">
           {rows.map((row) => {
@@ -86,27 +149,25 @@ export default function KafkaLagStrip() {
             const alert = !row.error && lag >= KAFKA_LAG_ALERT;
             const platform = kafkaLagPlatform(row.label);
             const percent = lagPercent(lag);
-            const barColor = row.error
-              ? "#9aa1ae"
-              : alert
-                ? "var(--danger)"
-                : lag > 0
-                  ? "#d97706"
-                  : "var(--ok)";
+            const tone = lagTone(row);
+            const barColor = lagBarColor(tone);
 
             const rowNode = (
               <div
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--paper-deep)] sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto]"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-[var(--radius-control)] px-2 py-1.5 transition-colors hover:bg-[var(--paper-deep)] sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)_minmax(0,300px)]"
                 style={alert ? { background: "color-mix(in srgb, var(--danger) 8%, transparent)" } : undefined}
               >
                 <div className="flex min-w-0 items-center gap-2">
                   {platform ? <PlatformIcon platform={platform} style={{ fontSize: 14 }} /> : null}
                   {alert ? <WarningFilled className="shrink-0 text-[var(--danger)]" /> : null}
-                  <span className="truncate text-[13px] text-[var(--ink-soft)]">
+                  <span className="min-w-0 break-words text-[13px] text-[var(--ink-soft)]" title={kafkaLagLabel(t, row.label)}>
                     {kafkaLagLabel(t, row.label)}
                   </span>
                 </div>
-                <div className="col-span-2 min-w-0 sm:col-span-1">
+                <div
+                  className="col-span-2 min-w-0 self-center sm:col-span-1"
+                  title={`${lag.toLocaleString()} · ${row.topic} · ${row.group_id}`}
+                >
                   <Progress
                     percent={percent}
                     size="small"
@@ -116,27 +177,25 @@ export default function KafkaLagStrip() {
                     className="!m-0"
                   />
                 </div>
-                <div className="flex items-center justify-end gap-2">
-                  <span className="text-[11px] text-[var(--muted)]">
+                <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                  <span className="min-w-0 break-all text-right text-[11px] text-[var(--muted)]" title={`${row.topic} · ${row.group_id}`}>
                     {row.topic} · {row.group_id}
                   </span>
-                  <Tag
-                    className="!mr-0 tabular-nums"
-                    color={row.error ? "default" : alert ? "error" : lag > 0 ? "gold" : "success"}
-                  >
+                  <StatusBadge tone={tone} className="tabular-nums">
                     {row.error ? t("kafkaLagUnavailable") : lag.toLocaleString()}
-                  </Tag>
+                  </StatusBadge>
                 </div>
               </div>
             );
 
-            return alert ? (
-              <Tooltip key={row.label} title={t("kafkaLagHigh")}>
-                {rowNode}
-              </Tooltip>
-            ) : (
-              <div key={row.label}>{rowNode}</div>
-            );
+            if (alert) {
+              return (
+                <Tooltip key={row.label} title={t("kafkaLagHigh")}>
+                  {rowNode}
+                </Tooltip>
+              );
+            }
+            return <div key={row.label}>{rowNode}</div>;
           })}
         </div>
       )}

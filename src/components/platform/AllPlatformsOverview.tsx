@@ -12,7 +12,6 @@ import {
 } from "@ant-design/icons";
 import { Button, Segmented, Tooltip } from "antd";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import AccountIssuesCard from "@/components/AccountIssuesCard";
 import AccountPoolGauges from "@/components/AccountPoolGauges";
@@ -23,6 +22,7 @@ import IngestFunnelCard from "@/components/IngestFunnelCard";
 import KafkaLagStrip from "@/components/KafkaLagStrip";
 import { ChartCardSkeleton } from "@/components/PageSkeleton";
 import StatCard from "@/components/StatCard";
+import EmptyState, { ErrorState } from "@/components/ui/EmptyState";
 import PlatformCard from "@/components/ui/PlatformCard";
 import SectionHeader from "@/components/ui/SectionHeader";
 import StatusBadge, { StatusDot, type StatusTone } from "@/components/ui/StatusBadge";
@@ -39,7 +39,7 @@ import {
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { CHART_HEIGHT, STALE_CRAWL_MS, TIMESERIES_DAYS } from "@/lib/constants";
 import { summarizeAccounts } from "@/lib/accountPool";
-import { formatRelativeTime } from "@/lib/format";
+import { formatErrorCount, formatRelativeTime, formatWarningCount } from "@/lib/format";
 import type { JobTask, PlatformStat } from "@/lib/types";
 
 const PlatformTotalsChart = dynamic(() => import("@/components/PlatformTotalsChart"), {
@@ -67,31 +67,53 @@ const SystemPerformanceChart = dynamic(() => import("@/components/SystemPerforma
   loading: () => <ChartCardSkeleton height={220} />,
 });
 
+/**
+ * Một lần cào được coi là cũ khi lần cuối cào đã quá ngưỡng cảnh báo, hoặc
+ * khi chưa từng cào lần nào.
+ */
 function isStale(lastScrapedAt: string | null): boolean {
-  if (!lastScrapedAt) return true;
+  if (!lastScrapedAt) {
+    return true;
+  }
   const then = new Date(lastScrapedAt).getTime();
-  if (Number.isNaN(then)) return false;
+  if (Number.isNaN(then)) {
+    return false;
+  }
   return Date.now() - then > STALE_CRAWL_MS;
 }
 
-// Job success over the snapshot's history window (cinemark-api keeps the
-// last ~100). "skipped" (e.g. a comments crawl for a post with nothing new)
-// is neither a success nor a failure, so it's left out of the ratio.
-function jobSuccess(history: JobTask[]) {
+/**
+ * Tỉ lệ job thành công trong cửa sổ lịch sử của snapshot (cinemark-api giữ
+ * ~100 job gần nhất). "skipped" (vd cào bình luận của bài không có gì mới)
+ * không phải thành công cũng không phải thất bại nên bị loại khỏi tỉ lệ.
+ */
+function jobSuccess(history: JobTask[]): { done: number; failed: number; finished: number; rate: number | null } {
   const done = history.filter((job) => job.status === "done").length;
   const failed = history.filter((job) => job.status === "failed").length;
   const finished = done + failed;
-  return { done, failed, finished, rate: finished > 0 ? (done / finished) * 100 : null };
+  if (finished === 0) {
+    return {
+      done,
+      failed,
+      finished,
+      rate: null,
+    };
+  }
+  return {
+    done,
+    failed,
+    finished,
+    rate: (done / finished) * 100,
+  };
 }
 
-/* Section A - operational status                                             */
+/* Phần A - trạng thái vận hành                                            */
 
 /**
- * A single compact status strip.
+ * Một dải trạng thái gọn.
  *
- * It answers "is the collection working right now?" in one line, and the
- * latest error is available on demand - a long error message never takes
- * over the top of the dashboard.
+ * Trả lời câu "cào có đang chạy ổn không?" trong một dòng; lỗi gần nhất chỉ
+ * hiện khi rê chuột, nên một thông báo lỗi dài không bao giờ chiếm đầu trang.
  */
 function OperationalStatusBar({
   errorCount,
@@ -118,12 +140,23 @@ function OperationalStatusBar({
 }) {
   const { t } = useTranslation();
 
-  const tone: StatusTone = errorCount > 0 ? "danger" : warningCount > 0 ? "warning" : "ok";
-  const toneLabel =
-    errorCount > 0 ? t("opsStatusDegraded") : warningCount > 0 ? t("opsStatusDegraded") : t("opsStatusHealthy");
+  /** Tông màu tổng của cả cụm trạng thái: đỏ khi có lỗi, hổ phách khi có cảnh báo. */
+  function overallTone(): StatusTone {
+    if (errorCount > 0) {
+      return "danger";
+    }
+    if (warningCount > 0) {
+      return "warning";
+    }
+    return "ok";
+  }
+
+  const degraded = errorCount > 0 || warningCount > 0;
+  const tone = overallTone();
+  const toneLabel = degraded ? t("opsStatusDegraded") : t("opsStatusHealthy");
 
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[10px] border border-[var(--line)] bg-[var(--card)] px-4 py-2.5">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--card)] px-4 py-2.5">
       <StatusBadge tone={tone} title={t("opsOverallStatus")}>
         {toneLabel}
       </StatusBadge>
@@ -167,8 +200,12 @@ function OperationalStatusBar({
   );
 }
 
-/* Section D - platform health                                                 */
+/* Phần D - sức khoẻ từng nền tảng                                        */
 
+/**
+ * Lưới thẻ sức khoẻ của từng nền tảng: số bài/bình luận, mức tăng trong
+ * ngày và trạng thái cào (lỗi, cảnh báo, dữ liệu cũ).
+ */
 function PlatformHealthSection({
   stats,
   commentCounts,
@@ -182,12 +219,40 @@ function PlatformHealthSection({
 }) {
   const { t } = useTranslation();
 
+  /**
+   * Tông màu sức khoẻ của một nền tảng: lỗi đứng trên cảnh báo, cảnh báo
+   * đứng trên "dữ liệu cũ", còn lại là khoẻ.
+   */
+  function healthTone(errorCount: number, warningCount: number, stale: boolean): StatusTone {
+    if (errorCount > 0) {
+      return "danger";
+    }
+    if (warningCount > 0 || stale) {
+      return "warning";
+    }
+    return "ok";
+  }
+
+  /*** Nhãn sức khoẻ của một nền tảng, đi kèm đúng tông màu ở trên. ***/
+  function healthLabel(errorCount: number, warningCount: number, stale: boolean): string {
+    if (errorCount > 0) {
+      return formatErrorCount(errorCount, t);
+    }
+    if (warningCount > 0) {
+      return formatWarningCount(warningCount, t);
+    }
+    if (stale) {
+      return t("crawlIssueStale");
+    }
+    return t("crawlHealthy");
+  }
+
   if (stats.length === 0) {
     return (
       <DashboardCard
         title={<CardHeading icon={<DashboardOutlined />} title={t("sectionPlatformHealth")} />}
       >
-        <p className="m-0 py-4 text-center text-sm text-[var(--muted)]">{t("noPostsYet")}</p>
+        <EmptyState compact description={t("noPostsYet")} />
       </DashboardCard>
     );
   }
@@ -199,15 +264,8 @@ function PlatformHealthSection({
         const errorCount = errors[row.platform] ?? 0;
         const warningCount = warnings[row.platform] ?? 0;
         const stale = isStale(row.last_scraped_at);
-        const tone: StatusTone = errorCount > 0 ? "danger" : warningCount > 0 || stale ? "warning" : "ok";
-        const toneLabel =
-          errorCount > 0
-            ? t("crawlIssueErrors", { n: errorCount })
-            : warningCount > 0
-              ? t("crawlIssueWarnings", { n: warningCount })
-              : stale
-                ? t("crawlIssueStale")
-                : t("crawlHealthy");
+        const tone = healthTone(errorCount, warningCount, stale);
+        const toneLabel = healthLabel(errorCount, warningCount, stale);
 
         return (
           <PlatformCard
@@ -231,9 +289,18 @@ function PlatformHealthSection({
   );
 }
 
+/**
+ * Trang Tổng quan: trạng thái vận hành, các ô KPI, hoạt động thu thập, sức
+ * khoẻ nền tảng, biểu đồ và các panel tài khoản/hạ tầng.
+ */
 export default function AllPlatformsOverview() {
   const { t } = useTranslation();
-  const { data: stats, isLoading: statsLoading } = usePlatformStats();
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    isError: statsError,
+    refetch: refetchStats,
+  } = usePlatformStats();
   const { data: timeseries, isLoading: timeseriesLoading } = useTimeseries();
   const { data: commentCounts, isLoading: commentsLoading } = useCommentCounts();
   const { data: commentTimeseries, isLoading: commentTrendLoading } = useCommentTimeseries();
@@ -269,14 +336,27 @@ export default function AllPlatformsOverview() {
     : "";
 
   const success = useMemo(() => jobSuccess(jobs?.history ?? []), [jobs]);
+
+  /** Tông màu của tỉ lệ thành công: dưới 50% là lỗi, dưới 80% là cảnh báo. **/
+  function successTone(): "danger" | "warning" | undefined {
+    if (success.rate === null) {
+      return undefined;
+    }
+    if (success.rate < 50) {
+      return "danger";
+    }
+    if (success.rate < 80) {
+      return "warning";
+    }
+    return undefined;
+  }
+
   const accountSummaries = useMemo(() => summarizeAccounts(accounts ?? []), [accounts]);
   const readyAccounts = accountSummaries.reduce((sum, row) => sum + row.ready, 0);
   const totalAccounts = accountSummaries.reduce((sum, row) => sum + row.total, 0);
   const runningJobs = jobs?.running.length ?? 0;
   const queuedJobs = jobs?.queued.length ?? 0;
   const failedJobs = jobs?.history.filter((job) => job.status === "failed").length ?? 0;
-  const successTone =
-    success.rate === null ? undefined : success.rate < 50 ? "danger" : success.rate < 80 ? "warning" : undefined;
 
   const errorsByPlatform = useMemo(() => {
     const out: Record<string, number> = {};
@@ -291,7 +371,7 @@ export default function AllPlatformsOverview() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Section A: operational status */}
+      {/* Phần A: trạng thái vận hành */}
       <section className="flex flex-col gap-3">
         <SectionHeader title={t("sectionOperational")} desc={t("opsSectionHint")} />
         <OperationalStatusBar
@@ -308,7 +388,7 @@ export default function AllPlatformsOverview() {
         />
       </section>
 
-      {/* Section B: key numbers */}
+      {/* Phần B: các con số chính */}
       <section className="flex flex-col gap-3">
         <SectionHeader title={t("sectionKpis")} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -331,7 +411,7 @@ export default function AllPlatformsOverview() {
             value={success.rate === null ? "—" : `${success.rate.toFixed(1)}%`}
             loading={jobsLoading}
             icon={<CheckCircleOutlined />}
-            tone={successTone}
+            tone={successTone()}
             href="/jobs"
             hint={
               success.finished > 0
@@ -350,27 +430,39 @@ export default function AllPlatformsOverview() {
         </div>
       </section>
 
-      {/* Section C: collection activity */}
+      {/* Phần C: hoạt động thu thập */}
       <section className="flex flex-col gap-3">
         <SectionHeader
           title={t("sectionCollection")}
           desc={t("opsQueueSummary", { running: runningJobs, queued: queuedJobs })}
           actions={
-            <Link href="/jobs">
-              <Button size="small">{t("crawlQueueViewAll")}</Button>
-            </Link>
+            <Button size="small" href="/jobs">
+              {t("crawlQueueViewAll")}
+            </Button>
           }
         />
         <CrawlQueuePanel compact />
       </section>
 
-      {/* Section D: platform health */}
+      {/* Phần D: sức khoẻ nền tảng */}
       <section className="flex flex-col gap-3">
         <SectionHeader title={t("sectionPlatformHealth")} />
-        {statsLoading && !stats ? (
+        {statsError && !stats ? (
+          <ErrorState
+            message={t("loadFailed")}
+            onRetry={() => {
+              void refetchStats();
+            }}
+            retryLabel={t("retry")}
+          />
+        ) : statsLoading && !stats ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="skel-block h-[136px] rounded-[10px]" />
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div
+                key={index}
+                className="skel-block h-[136px] rounded-[var(--radius-panel)]"
+                aria-hidden
+              />
             ))}
           </div>
         ) : (
@@ -383,7 +475,7 @@ export default function AllPlatformsOverview() {
         )}
       </section>
 
-      {/* Section E: analytics */}
+      {/* Phần E: phân tích */}
       <section className="flex flex-col gap-3">
         <SectionHeader title={t("sectionAnalytics")} />
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
@@ -431,7 +523,7 @@ export default function AllPlatformsOverview() {
                   asOf={hourlyUpdatedAt}
                 />
                 {hourlyTotal === 0 ? (
-                  <div className="mt-1 text-center text-xs text-[var(--muted)]">{t("hourlyEmpty")}</div>
+                  <div className="mt-1 text-center text-[11.5px] text-[var(--muted)]">{t("hourlyEmpty")}</div>
                 ) : null}
               </>
             )}
@@ -450,7 +542,7 @@ export default function AllPlatformsOverview() {
             <div className="flex w-full items-center justify-center" style={{ minHeight: 300 }}>
               {statsLoading && <ChartCardSkeleton height={300} />}
               {!statsLoading && !hasPlatformChartData && (
-                <p className="m-0 text-sm text-[var(--muted)]">{t("noPostsYet")}</p>
+                <EmptyState compact description={t("noPostsYet")} />
               )}
               {!statsLoading && hasPlatformChartData && (
                 <div className="w-full">
@@ -481,7 +573,7 @@ export default function AllPlatformsOverview() {
             <div className="flex w-full items-center justify-center" style={{ minHeight: CHART_HEIGHT }}>
               {trendLoading && <ChartCardSkeleton height={CHART_HEIGHT} />}
               {!trendLoading && !hasTrendData && (
-                <p className="m-0 text-sm text-[var(--muted)]">{t("noPostsInWindow")}</p>
+                <EmptyState compact description={t("noPostsInWindow")} />
               )}
               {!trendLoading && hasTrendData && (
                 <div className="w-full">
@@ -509,7 +601,7 @@ export default function AllPlatformsOverview() {
             <div className="flex w-full items-center justify-center" style={{ minHeight: CHART_HEIGHT }}>
               {timeseriesLoading && <ChartCardSkeleton height={CHART_HEIGHT} />}
               {!timeseriesLoading && (timeseries?.length ?? 0) === 0 && (
-                <p className="m-0 text-sm text-[var(--muted)]">{t("noPostsInWindow")}</p>
+                <EmptyState compact description={t("noPostsInWindow")} />
               )}
               {!timeseriesLoading && (timeseries?.length ?? 0) > 0 && (
                 <div className="w-full">
@@ -521,7 +613,7 @@ export default function AllPlatformsOverview() {
         </div>
       </section>
 
-      {/* Secondary operational detail */}
+      {/* Chi tiết vận hành phụ */}
       <div className="section-rule">{t("sectionResources")}</div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <DashboardCard
@@ -531,7 +623,7 @@ export default function AllPlatformsOverview() {
           {accountsLoading ? (
             <ChartCardSkeleton height={220} />
           ) : accountSummaries.length === 0 ? (
-            <p className="m-0 py-6 text-center text-sm text-[var(--muted)]">{t("noPostsYet")}</p>
+            <EmptyState compact description={t("noPostsYet")} />
           ) : (
             <AccountPoolGauges summaries={accountSummaries} />
           )}
@@ -568,9 +660,7 @@ export default function AllPlatformsOverview() {
       >
         <div className="flex w-full items-center justify-center" style={{ minHeight: 240 }}>
           {opsLoading && !hasOpsData && <ChartCardSkeleton height={220} />}
-          {!opsLoading && !hasOpsData && (
-            <p className="m-0 text-sm text-[var(--muted)]">{t("systemPerfNoData")}</p>
-          )}
+          {!opsLoading && !hasOpsData && <EmptyState compact description={t("systemPerfNoData")} />}
           {hasOpsData && (
             <div className="w-full">
               <SystemPerformanceChart

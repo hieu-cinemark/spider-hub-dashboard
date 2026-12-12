@@ -11,17 +11,18 @@ import {
   StopOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
-import { Button, Empty, Segmented, Select, Table, Tooltip } from "antd";
+import { Button, Empty, Segmented, Select, Tooltip } from "antd";
 import dynamic from "next/dynamic";
 import { useMemo, useState, type ReactNode } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
 import KafkaLagStrip from "@/components/KafkaLagStrip";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
+import type { ResponsiveColumnType } from "@/components/MobileTable";
 import { ChartCardSkeleton } from "@/components/PageSkeleton";
 import PlatformBadge from "@/components/PlatformBadge";
 import StatCard from "@/components/StatCard";
+import TableActions from "@/components/TableActions";
+import DataTable from "@/components/ui/DataTable";
 import StatusBadge, { type StatusTone } from "@/components/ui/StatusBadge";
-import { useIsMobile } from "@/hooks/useMediaQuery";
 import { useJobsSnapshot, useStopJob, useStopLiveQueue, useStoppingJobIds } from "@/hooks/useJobs";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import type { TranslationKey } from "@/i18n/translations";
@@ -115,7 +116,23 @@ function LiveTable({
   onStop: (platform: string, id: string) => void;
 }) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
+
+  // Nút dừng dùng cho cả bảng lẫn thẻ trên điện thoại (thẻ lấy nó làm tiêu đề).
+  const stopButton = (row: JobTask) => {
+    const stopping = Boolean(row.id) && isStopping(row.id);
+    return (
+      <Button
+        danger
+        size="small"
+        icon={<StopOutlined />}
+        loading={stopping}
+        disabled={stopping || !row.id}
+        onClick={() => onStop(row.platform, row.id)}
+      >
+        {t("stopCrawl")}
+      </Button>
+    );
+  };
 
   const columns: ResponsiveColumnType<JobTask>[] = [
     {
@@ -154,57 +171,29 @@ function LiveTable({
       width: 110,
       align: "right" as const,
       mobileHidden: true,
-      render: (_: unknown, row: JobTask) => {
-        const stopping = !!row.id && isStopping(row.id);
-        return (
-          <Button
-            danger
-            size="small"
-            icon={<StopOutlined />}
-            loading={stopping}
-            disabled={stopping || !row.id}
-            onClick={() => onStop(row.platform, row.id)}
-          >
-            {t("stopCrawl")}
-          </Button>
-        );
-      },
+      render: (_: unknown, row: JobTask) => (
+        <TableActions
+          actions={[
+            {
+              key: "stop",
+              label: t("stopCrawl"),
+              danger: true,
+              element: stopButton(row),
+            },
+          ]}
+        />
+      ),
     },
   ];
 
-  if (isMobile) {
-    return (
-      <MobileTable
-        rowKey={rowKey}
-        dataSource={rows}
-        columns={columns}
-        title={(row) => {
-          const stopping = !!row.id && isStopping(row.id);
-          return (
-            <Button
-              danger
-              size="small"
-              icon={<StopOutlined />}
-              loading={stopping}
-              disabled={stopping || !row.id}
-              onClick={() => onStop(row.platform, row.id)}
-            >
-              {t("stopCrawl")}
-            </Button>
-          );
-        }}
-      />
-    );
-  }
-
   return (
-    <Table<JobTask>
+    <DataTable<JobTask>
       className="data-table"
-      size="middle"
       rowKey={rowKey}
       dataSource={rows}
       pagination={rows.length > 8 ? { pageSize: 8, showSizeChanger: false, size: "small" } : false}
       columns={columns}
+      mobile={{ title: stopButton }}
     />
   );
 }
@@ -219,7 +208,6 @@ function HistoryTable({
   empty: ReactNode;
 }) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
 
   const columns: ResponsiveColumnType<JobTask>[] = [
     {
@@ -266,28 +254,9 @@ function HistoryTable({
     },
   ];
 
-  if (isMobile) {
-    return (
-      <MobileTable
-        rowKey={rowKey}
-        dataSource={rows}
-        columns={columns}
-        empty={empty}
-        title={(row) =>
-          row.error ? (
-            <pre className="m-0 max-w-[220px] whitespace-pre-wrap break-all font-mono text-[11px] text-[var(--danger)]">
-              {row.error}
-            </pre>
-          ) : null
-        }
-      />
-    );
-  }
-
   return (
-    <Table<JobTask>
+    <DataTable<JobTask>
       className="data-table"
-      size="middle"
       rowKey={rowKey}
       dataSource={rows}
       locale={{ emptyText: empty }}
@@ -299,6 +268,15 @@ function HistoryTable({
         ),
       }}
       columns={columns}
+      mobile={{
+        title: (row) =>
+          row.error ? (
+            <pre className="m-0 max-w-[220px] whitespace-pre-wrap break-all font-mono text-[11px] text-[var(--danger)]">
+              {row.error}
+            </pre>
+          ) : null,
+        empty,
+      }}
     />
   );
 }
@@ -350,7 +328,7 @@ export default function JobsPageView() {
 
   return (
     <div className="flex flex-col gap-5 animate-fade-in-up">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>:last-child]:col-span-2 lg:[&>:last-child]:col-span-1">
         <StatCard title={t("jobsKpiRunning")} value={running.length} icon={<ThunderboltOutlined />} loading={isLoading} />
         <StatCard title={t("jobsKpiQueued")} value={queued.length} icon={<ClockCircleOutlined />} loading={isLoading} />
         <StatCard

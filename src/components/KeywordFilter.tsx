@@ -6,12 +6,12 @@ import { useKeywordVolume } from "@/hooks/useStats";
 import { useTranslation } from "@/i18n/LocaleProvider";
 
 /**
- * The keyword picker.
+ * Ô chọn từ khoá.
  *
- * The keyword list is long and grouped by movie, so the select needs room -
- * but on a phone a fixed 220px min-width would push the filter row sideways.
- * The width is therefore fluid: it fills the free space on desktop and
- * falls back to the full row width on a narrow screen.
+ * Danh sách từ khoá dài và được gom theo phim nên ô chọn cần chỗ - nhưng
+ * trên điện thoại, một `min-width` cố định sẽ đẩy cả thanh lọc tràn ra
+ * ngoài. Vì vậy bề rộng là linh hoạt: lấp chỗ trống trên desktop, xuống
+ * nguyên hàng trên màn hẹp.
  */
 export default function KeywordFilter({
   value,
@@ -25,6 +25,7 @@ export default function KeywordFilter({
   const { t } = useTranslation();
   const { data, isLoading } = useKeywordVolume(platform);
 
+  /*** Gom từ khoá theo phim để ô chọn hiện thành các nhóm có tiêu đề. ***/
   const options = useMemo(() => {
     const groups = new Map<string, { label: string; options: { value: string; label: string }[] }>();
     for (const row of data ?? []) {

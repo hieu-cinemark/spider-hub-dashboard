@@ -4,18 +4,23 @@ import { HeartOutlined, LinkOutlined, MessageOutlined } from "@ant-design/icons"
 import { Button, Empty, List, Modal, Tag, Typography } from "antd";
 import EngagementMetrics from "@/components/EngagementMetrics";
 import CopyButton from "@/components/ui/CopyButton";
+import { ErrorState } from "@/components/ui/EmptyState";
 import { PostMediaHero, UserAvatar } from "@/components/UserAvatar";
 import SharedPostCard from "@/components/SharedPostCard";
 import { useComments, useRunComments } from "@/hooks/useStats";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { COMMENT_SUPPORTED_PLATFORMS } from "@/lib/constants";
 import { formatRelativeTime } from "@/lib/format";
-import { PlatformIcon, platformColor, platformLabel } from "@/lib/platform";
+import PlatformBadge from "@/components/PlatformBadge";
 import type { Post } from "@/lib/types";
 
+/**
+ * Phần bình luận trong modal chi tiết bài: nút xếp hàng cào bình luận và
+ * danh sách bình luận đã có (kèm trích dẫn bình luận cha khi là reply).
+ */
 function CommentsSection({ post }: { post: Post }) {
   const { t } = useTranslation();
-  const { data: comments, isLoading } = useComments(post.id);
+  const { data: comments, isLoading, isError, refetch } = useComments(post.id);
   const runComments = useRunComments();
 
   return (
@@ -28,6 +33,15 @@ function CommentsSection({ post }: { post: Post }) {
           {t("fetchComments")}
         </Button>
       </div>
+      {isError ? (
+        <ErrorState
+          message={t("loadFailed")}
+          onRetry={() => {
+            void refetch();
+          }}
+          retryLabel={t("retry")}
+        />
+      ) : null}
       <List
         loading={isLoading}
         dataSource={comments ?? []}
@@ -50,7 +64,9 @@ function CommentsSection({ post }: { post: Post }) {
             )}
             <div className="flex items-center gap-2.5">
               <UserAvatar src={comment.author_profile_picture} name={comment.author_name} size={28} />
-              <span className="cell-primary truncate-1 !font-semibold">{comment.author_name || "—"}</span>
+              <span className="cell-primary truncate-1 !font-semibold" title={comment.author_name ?? undefined}>
+                {comment.author_name || "—"}
+              </span>
               <span className="cell-meta ml-auto shrink-0">{formatRelativeTime(comment.scraped_at, t)}</span>
             </div>
             <p className="modal-comment-body">{comment.message || "—"}</p>
@@ -73,6 +89,10 @@ function CommentsSection({ post }: { post: Post }) {
   );
 }
 
+/**
+ * Modal chi tiết một bài viết: nội dung, media, số liệu tương tác, siêu dữ
+ * liệu kỹ thuật và phần bình luận. Đóng modal là trả `post = null`.
+ */
 export default function PostDetailModal({ post, onClose }: { post: Post | null; onClose: () => void }) {
   const { t } = useTranslation();
 
@@ -91,17 +111,25 @@ export default function PostDetailModal({ post, onClose }: { post: Post | null; 
       {post && (
         <div className="modal-section">
           <div className="modal-meta-row">
-            <Tag color={platformColor(post.platform)} icon={<PlatformIcon platform={post.platform} />}>
-              {platformLabel(post.platform)}
-            </Tag>
-            {post.movie_title && <Tag>{post.movie_title}</Tag>}
-            {post.keyword && <Tag>{post.keyword}</Tag>}
+            <PlatformBadge platform={post.platform} size={22} />
+            {post.movie_title ? (
+              <Tag title={post.movie_title} className="!m-0">
+                {post.movie_title}
+              </Tag>
+            ) : null}
+            {post.keyword ? (
+              <Tag title={post.keyword} className="!m-0">
+                {post.keyword}
+              </Tag>
+            ) : null}
           </div>
 
           {post.author ? (
             <div className="mt-4 mb-4 flex items-center gap-2.5">
               <UserAvatar name={post.author} size={34} />
-              <div className="cell-primary truncate-1 text-[15px]">{post.author}</div>
+              <div className="cell-primary truncate-1 text-[15px]" title={post.author}>
+                {post.author}
+              </div>
             </div>
           ) : null}
 

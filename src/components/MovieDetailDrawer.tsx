@@ -56,7 +56,7 @@ export default function MovieDetailDrawer({
 
       <DetailSection title={t("movieSynopsis")}>
         {movie.description ? (
-          <p className="m-0 text-[13.5px] leading-relaxed whitespace-pre-line text-[var(--ink-soft)]">
+          <p className="m-0 font-prose text-[13.5px] leading-relaxed whitespace-pre-line text-[var(--ink-soft)]">
             {movie.description}
           </p>
         ) : (

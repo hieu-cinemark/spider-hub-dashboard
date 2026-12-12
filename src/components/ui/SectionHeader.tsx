@@ -5,40 +5,42 @@ import { Button, Dropdown } from "antd";
 import type { ReactNode } from "react";
 
 /**
- * The heading of one section inside a page.
+ * Tiêu đề một khối trong trang.
  *
- * Pages are split into labelled sections (Operational status, KPIs, Queue,
- * Platform health, Analytics) so the eye can find a block by its heading
- * instead of by guessing from the content.
+ * Dạng `// TÊN KHỐI` viết hoa, giãn chữ - cùng ngôn ngữ với tiêu đề card,
+ * để người dùng quét trang theo các khối có tên thay vì đoán từ nội dung.
+ */
+function SectionTitle({ title }: { title: ReactNode }) {
+  return <span className="card-comment-title">{title}</span>;
+}
+
+/**
+ * Tiêu đề khối kèm mô tả ngắn và chỗ đặt hành động.
+ *
+ * `desc` là chữ thường màu mờ, cắt một dòng; mô tả dài nên nằm trong
+ * Tooltip của chính nơi gọi.
  */
 export default function SectionHeader({
   title,
   desc,
   actions,
-  icon,
 }: {
   title: ReactNode;
   desc?: ReactNode;
   actions?: ReactNode;
-  icon?: ReactNode;
 }) {
   return (
-    <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-      <div className="flex min-w-0 items-center gap-2">
-        {icon ? (
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--paper-deep)] text-[12px] text-[var(--ink-soft)]">
-            {icon}
-          </span>
-        ) : null}
-        <h3 className="m-0 truncate text-[13px] font-semibold tracking-tight text-[var(--ink)]">{title}</h3>
-        {desc ? <span className="truncate-1 text-[12px] text-[var(--muted)]">{desc}</span> : null}
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] pb-2">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <SectionTitle title={title} />
+        {desc ? <span className="min-w-0 truncate-1 text-[11.5px] text-[var(--muted)]">{desc}</span> : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
 
-/** A small "more" menu for section-level actions. */
+/** Menu "thêm hành động" cấp khối. */
 export function SectionActions({
   items,
   label,
@@ -46,7 +48,9 @@ export function SectionActions({
   items: { key: string; label: ReactNode; onClick?: () => void; danger?: boolean }[];
   label: string;
 }) {
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    return null;
+  }
   return (
     <Dropdown
       trigger={["click"]}

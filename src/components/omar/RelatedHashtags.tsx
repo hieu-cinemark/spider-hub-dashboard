@@ -2,9 +2,12 @@
 
 import { SearchOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Empty, Input, Modal, Table, Tag, Tooltip } from "antd";
+import { Button, Empty, Input, Modal, Tag } from "antd";
 import { useState } from "react";
 import Hint from "@/components/Hint";
+import TableActions from "@/components/TableActions";
+import DataTable from "@/components/ui/DataTable";
+import { ErrorState } from "@/components/ui/EmptyState";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { api } from "@/lib/api";
 import type { OmarHashtagMatch } from "@/lib/types";
@@ -12,7 +15,8 @@ import type { OmarHashtagMatch } from "@/lib/types";
 // "Tìm hashtag liên quan" của tab Omar: tra các hashtag TikTok có tên chứa chữ nhập vào (GET /omar/hashtags/search ->
 // Omar search_hashtags) kèm tổng video / lượt xem; bấm Thêm để theo dõi một biến thể cho phim đang chọn.
 
-function fmtNumber(n: number) {
+/*** Số kiểu 1.234.567 cho các cột đếm. ***/
+function fmtNumber(n: number): string {
   return n.toLocaleString();
 }
 
@@ -84,21 +88,48 @@ function SearchBody({
         <Hint text={t("omarSearchHint")} />
       </div>
       {search.isError ? (
-        <p className="text-sm text-red-600">{(search.error as Error).message}</p>
+        <ErrorState
+          message={(search.error as Error).message}
+          onRetry={() => search.refetch()}
+          retryLabel={t("retry")}
+        />
       ) : (
-        <Table<OmarHashtagMatch>
-          size="small"
+        <DataTable<OmarHashtagMatch>
           rowKey="name"
           loading={search.isFetching}
           dataSource={rows}
           pagination={false}
-          locale={{ emptyText: submitted ? <Empty description={t("omarSearchNone")} /> : <span /> }}
+          locale={{
+            emptyText: submitted ? (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("omarSearchNone")} />
+            ) : (
+              <span />
+            ),
+          }}
+          mobile={{
+            empty: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("omarSearchNone")} />,
+            title: (row) =>
+              row.tracked ? (
+                <Tag>{t("omarSearchTracked")}</Tag>
+              ) : (
+                <Button
+                  size="small"
+                  type="primary"
+                  disabled={!movieSelected}
+                  loading={adding === row.name}
+                  onClick={() => onAdd(row.name)}
+                >
+                  {t("omarSearchAdd")}
+                </Button>
+              ),
+          }}
           columns={[
             {
               title: "Hashtag",
               dataIndex: "name",
+              mobilePrimary: true,
               render: (name: string) => (
-                <span className="font-medium break-words">
+                <span className="font-medium break-words" title={`#${name}`}>
                   #{name}
                   {search.data?.exact?.name === name && (
                     <Tag color="green" className="!ml-2">
@@ -108,21 +139,48 @@ function SearchBody({
                 </span>
               ),
             },
-            { title: t("omarColVideos"), dataIndex: "video_count", align: "right", render: fmtNumber },
-            { title: t("omarSearchColViews"), dataIndex: "view_count", align: "right", render: fmtNumber },
             {
-              title: "",
-              key: "action",
+              title: t("omarColVideos"),
+              dataIndex: "video_count",
               align: "right",
+              render: (value: number) => <span className="tabular-nums">{fmtNumber(value)}</span>,
+            },
+            {
+              title: t("omarSearchColViews"),
+              dataIndex: "view_count",
+              align: "right",
+              render: (value: number) => <span className="tabular-nums">{fmtNumber(value)}</span>,
+            },
+            {
+              title: t("actions"),
+              key: "actions",
+              align: "right",
+              mobileHidden: true,
               render: (_: unknown, row: OmarHashtagMatch) =>
                 row.tracked ? (
                   <Tag>{t("omarSearchTracked")}</Tag>
                 ) : (
-                  <Tooltip title={movieSelected ? undefined : t("omarSearchPickMovie")}>
-                    <Button size="small" type="primary" disabled={!movieSelected} loading={adding === row.name} onClick={() => onAdd(row.name)}>
-                      {t("omarSearchAdd")}
-                    </Button>
-                  </Tooltip>
+                  <TableActions
+                    actions={[
+                      {
+                        key: "add",
+                        label: t("omarSearchAdd"),
+                        disabled: !movieSelected,
+                        tooltip: movieSelected ? t("omarSearchAdd") : t("omarSearchPickMovie"),
+                        element: (
+                          <Button
+                            size="small"
+                            type="primary"
+                            disabled={!movieSelected}
+                            loading={adding === row.name}
+                            onClick={() => onAdd(row.name)}
+                          >
+                            {t("omarSearchAdd")}
+                          </Button>
+                        ),
+                      },
+                    ]}
+                  />
                 ),
             },
           ]}

@@ -9,21 +9,22 @@ import {
   InfoCircleOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
-import { Button, Space, Switch, Table, Tooltip, Typography } from "antd";
+import { Button, Select, Switch, Tooltip } from "antd";
 import { useState } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
 import { TableRowsSkeleton } from "@/components/PageSkeleton";
 import PlatformBadge from "@/components/PlatformBadge";
-import TableActions from "@/components/TableActions";
-import StatusBadge, { toneFromTagColor } from "@/components/ui/StatusBadge";
+import TableActions, { type TableAction } from "@/components/TableActions";
 import CopyButton from "@/components/ui/CopyButton";
+import DataTable from "@/components/ui/DataTable";
+import { ErrorState } from "@/components/ui/EmptyState";
+import StatusBadge, { toneFromTagColor } from "@/components/ui/StatusBadge";
 import ImportWithAiModal from "@/components/settings/ImportWithAiModal";
+import PoolChip from "@/components/settings/PoolChip";
 import ProxyDetailDrawer from "@/components/settings/ProxyDetailDrawer";
 import ProxyFormModal from "@/components/settings/ProxyFormModal";
-import { useMdUp } from "@/hooks/useMdUp";
 import { usePagedList } from "@/hooks/usePagedList";
-import { useProxies, useProxyMutations } from "@/hooks/useSettings";
+import { useProxies, useProxyMutations, usePools } from "@/hooks/useSettings";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import type { TranslationKey } from "@/i18n/translations";
 import { poolStatusInfo } from "@/lib/poolStatus";
@@ -35,25 +36,39 @@ const IP_TYPE_INFO = {
   unknown: { labelKey: "ipTypeUnknown", tone: "neutral" as const },
 } as const satisfies Record<ProxyIpType, { labelKey: TranslationKey; tone: "ok" | "info" | "neutral" }>;
 
+/*** Mật khẩu proxy đã che, có nút hiện/ẩn tại chỗ. ***/
 function MaskedText({ value }: { value: string }) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
-  if (!value) return <Typography.Text type="secondary">—</Typography.Text>;
+
+  if (!value) {
+    return <span className="cell-meta">—</span>;
+  }
+
   return (
     <span className="inline-flex items-center gap-1 font-mono text-xs">
-      {visible ? value : "•".repeat(Math.min(value.length, 12))}
-      <Button
-        type="text"
-        size="small"
-        icon={visible ? <EyeInvisibleOutlined /> : <EyeOutlined />}
-        onClick={() => setVisible((v) => !v)}
-      />
+      <span className="break-all">{visible ? value : "•".repeat(Math.min(value.length, 12))}</span>
+      <Tooltip title={t("columnPassword")}>
+        <Button
+          type="text"
+          size="small"
+          aria-label={t("columnPassword")}
+          aria-pressed={visible}
+          icon={visible ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+          onClick={() => setVisible((current) => !current)}
+        />
+      </Tooltip>
     </span>
   );
 }
 
-// The full address can carry credentials and a long query string. The table
-// shows host:port; the full value stays in the row tooltip, the detail
-// drawer and the copy button - nothing is ever silently dropped.
+/**
+ * Rút gọn địa chỉ proxy thành host:port.
+ *
+ * Địa chỉ đầy đủ có thể chứa thông tin đăng nhập và query string dài. Bảng chỉ
+ * hiện host:port; giá trị đầy đủ vẫn nằm trong tooltip của dòng, trong drawer
+ * chi tiết và ở nút copy - không bao giờ bị mất âm thầm.
+ */
 function shortProxyLabel(url: string): string {
   try {
     const parsed = new URL(url.includes("://") ? url : `http://${url}`);
@@ -63,44 +78,106 @@ function shortProxyLabel(url: string): string {
   }
 }
 
+/*** Nhãn trạng thái pool của proxy, kèm thời điểm hết cooldown nếu đang chờ. ***/
+function ProxyPoolTag({ proxy }: { proxy: Proxy }) {
+  const { t } = useTranslation();
+  const info = poolStatusInfo("proxy", proxy.pool_status, proxy.cooldown_until, proxy.enabled);
+  const tag = <StatusBadge tone={toneFromTagColor(info.tagColor)}>{t(info.labelKey)}</StatusBadge>;
+
+  if (info.labelKey === "poolStatusCooldown" && proxy.cooldown_until) {
+    const until = new Date(proxy.cooldown_until).toLocaleString();
+    return <Tooltip title={t("cooldownUntilTooltip", { time: until })}>{tag}</Tooltip>;
+  }
+  return tag;
+}
+
 export default function ProxiesTable() {
   const { t } = useTranslation();
-  const mdUp = useMdUp();
-  const { data: proxies, isLoading } = useProxies();
+  const { data: proxies, isLoading, error, refetch } = useProxies();
   const { create, update, remove } = useProxyMutations();
-  const proxyPaging = usePagedList(proxies ?? []);
+  const { data: pools } = usePools();
+  const [poolFilter, setPoolFilter] = useState("all");
+  const filteredProxies = (proxies ?? []).filter((proxy) => {
+    if (poolFilter === "all") {
+      return true;
+    }
+    if (poolFilter === "none") {
+      return proxy.pool_id === null || proxy.pool_id === undefined;
+    }
+    return String(proxy.pool_id) === poolFilter;
+  });
+  const poolFilterOptions = [
+    { value: "all", label: t("poolFilterAll") },
+    { value: "none", label: t("poolFilterNone") },
+  ];
+  for (const pool of pools ?? []) {
+    poolFilterOptions.push({ value: String(pool.id), label: `${pool.name} (${pool.platform})` });
+  }
+  const proxyPaging = usePagedList(filteredProxies, poolFilter);
   const paging = proxyPaging.paging((n) => t("tableTotal", { n: n.toLocaleString() }));
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Proxy | null>(null);
   const [detail, setDetail] = useState<Proxy | null>(null);
 
+  /*** Mở form thêm proxy mới. ***/
   function openCreate() {
     setEditing(null);
     setModalOpen(true);
   }
 
+  /*** Mở form sửa một proxy có sẵn. ***/
   function openEdit(proxy: Proxy) {
     setEditing(proxy);
     setModalOpen(true);
   }
 
+  /*** Lưu form: tạo mới hay cập nhật tuỳ đang sửa proxy nào. ***/
   function handleSubmit(input: ProxyInput) {
-    const mutation = editing ? update.mutateAsync({ id: editing.id, input }) : create.mutateAsync(input);
+    const mutation = editing
+      ? update.mutateAsync({ id: editing.id, input })
+      : create.mutateAsync(input);
     mutation.then(() => setModalOpen(false));
   }
 
-  // Shared by the desktop table and the mobile card list - same fields,
-  // nothing truncated on either.
-  const columns: ResponsiveColumnType<Proxy>[] = [
+  // Cùng một bộ hành động cho bảng trên máy tính và thẻ trên điện thoại - nếu
+  // tách riêng, bản mobile rất dễ thiếu nút (bản cũ thiếu hẳn nút xoá).
+  const rowActions = (record: Proxy): TableAction[] => [
+    {
+      key: "details",
+      label: t("viewDetails"),
+      icon: <InfoCircleOutlined />,
+      onClick: () => setDetail(record),
+    },
+    {
+      key: "edit",
+      label: t("edit"),
+      icon: <EditOutlined />,
+      onClick: () => openEdit(record),
+    },
+    {
+      key: "delete",
+      label: t("remove"),
+      icon: <DeleteOutlined />,
+      danger: true,
+      confirm: {
+        title: t("removeProxyConfirm"),
+        onConfirm: () => remove.mutate(record.id),
+      },
+    },
+  ];
+
+  const rowActionsNode = (record: Proxy) => <TableActions actions={rowActions(record)} />;
+
+  const columns = [
     {
       title: t("platform"),
       dataIndex: "platform",
       width: 96,
       mobileHidden: true,
-      render: (p: string) => (
+      render: (platform: string) => (
         <PlatformBadge
-          platform={p}
-          label={p === "public" ? t("publicOnlyProxy") : undefined}
+          platform={platform}
+          label={platform === "public" ? t("publicOnlyProxy") : undefined}
           size={22}
           showLabel={false}
         />
@@ -111,11 +188,11 @@ export default function ProxiesTable() {
       dataIndex: "proxy_url",
       width: 240,
       mobilePrimary: true,
-      render: (v: string) => (
-        <Tooltip title={v} styles={{ root: { maxWidth: 420 } }}>
+      render: (value: string) => (
+        <Tooltip title={<span className="font-mono break-all">{value}</span>} styles={{ root: { maxWidth: 420 } }}>
           <span className="inline-flex min-w-0 items-center gap-1.5">
-            <span className="truncate-1 font-mono text-xs">{shortProxyLabel(v)}</span>
-            <CopyButton value={v} />
+            <span className="truncate-1 font-mono text-xs">{shortProxyLabel(value)}</span>
+            <CopyButton value={value} />
           </span>
         </Tooltip>
       ),
@@ -123,9 +200,9 @@ export default function ProxiesTable() {
     {
       title: t("columnIpType"),
       dataIndex: "ip_type",
-      width: 96,
-      render: (v: ProxyIpType) => {
-        const info = IP_TYPE_INFO[v] ?? IP_TYPE_INFO.unknown;
+      width: 110,
+      render: (value: ProxyIpType) => {
+        const info = IP_TYPE_INFO[value] ?? IP_TYPE_INFO.unknown;
         return <StatusBadge tone={info.tone}>{t(info.labelKey)}</StatusBadge>;
       },
     },
@@ -135,55 +212,59 @@ export default function ProxiesTable() {
       width: 168,
       render: (_: unknown, record: Proxy) => (
         <div className="min-w-0 leading-tight">
-          <div className="truncate-1 text-xs">{record.username || "—"}</div>
+          <div className="cell-secondary truncate-1" title={record.username || undefined}>
+            {record.username || "—"}
+          </div>
           <MaskedText value={record.password} />
         </div>
       ),
     },
     {
+      title: t("columnPool"),
+      key: "pool",
+      width: 200,
+      render: (_: unknown, record: Proxy) => (
+        // Proxy dùng chung (public/all) không thuộc nền tảng nào nên không có pool.
+        <PoolChip poolId={record.pool_id} pools={pools} warnWhenMissing={record.platform !== "public" && record.platform !== "all"} />
+      ),
+    },
+    {
       title: t("columnPoolStatus"),
       key: "pool_status",
-      width: 124,
-      render: (_: unknown, record: Proxy) => {
-        const info = poolStatusInfo("proxy", record.pool_status, record.cooldown_until, record.enabled);
-        const tag = <StatusBadge tone={toneFromTagColor(info.tagColor)}>{t(info.labelKey)}</StatusBadge>;
-        if (info.labelKey === "poolStatusCooldown" && record.cooldown_until) {
-          return (
-            <Tooltip title={t("cooldownUntilTooltip", { time: new Date(record.cooldown_until).toLocaleString() })}>
-              {tag}
-            </Tooltip>
-          );
-        }
-        return tag;
-      },
+      width: 130,
+      render: (_: unknown, record: Proxy) => <ProxyPoolTag proxy={record} />,
     },
     {
       title: t("proxyProviderSource"),
       key: "provider",
       width: 168,
-      render: (_: unknown, record: Proxy) =>
-        record.provider_key ? (
-          <Tooltip title={record.provider_ref ? `${record.provider_key} · ${record.provider_ref}` : record.provider_key}>
+      render: (_: unknown, record: Proxy) => {
+        if (!record.provider_key) {
+          return <span className="cell-meta">—</span>;
+        }
+        const full = record.provider_ref ? `${record.provider_key} · ${record.provider_ref}` : record.provider_key;
+        return (
+          <Tooltip title={full}>
             <div className="min-w-0 leading-tight">
-              <div className="truncate-1 text-xs">{record.provider_key}</div>
+              <div className="cell-secondary truncate-1">{record.provider_key}</div>
               {record.provider_ref ? (
-                <div className="truncate-1 text-xs text-[var(--muted)]">{record.provider_ref}</div>
+                <div className="cell-meta truncate-1">{record.provider_ref}</div>
               ) : null}
             </div>
           </Tooltip>
-        ) : (
-          <Typography.Text type="secondary">—</Typography.Text>
-        ),
+        );
+      },
     },
     {
       title: t("columnUseForLogin"),
       dataIndex: "login_use_proxy",
-      width: 88,
-      align: "center",
-      render: (v: boolean, record: Proxy) => (
+      width: 96,
+      align: "center" as const,
+      render: (value: boolean, record: Proxy) => (
         <Switch
           size="small"
-          checked={v}
+          checked={value}
+          aria-label={t("columnUseForLogin")}
           loading={update.isPending && update.variables?.id === record.id}
           onChange={(checked) => update.mutate({ id: record.id, input: { login_use_proxy: checked } })}
         />
@@ -192,12 +273,13 @@ export default function ProxiesTable() {
     {
       title: t("enabled"),
       dataIndex: "enabled",
-      width: 72,
-      align: "center",
+      width: 80,
+      align: "center" as const,
       render: (enabled: boolean, record: Proxy) => (
         <Switch
           size="small"
           checked={enabled}
+          aria-label={t("enabled")}
           loading={update.isPending && update.variables?.id === record.id}
           onChange={(checked) => update.mutate({ id: record.id, input: { enabled: checked } })}
         />
@@ -206,77 +288,48 @@ export default function ProxiesTable() {
     {
       title: t("actions"),
       key: "actions",
-      width: 88,
-      align: "right",
       mobileHidden: true,
-      render: (_: unknown, record: Proxy) => (
-        <TableActions
-          actions={[
-            {
-              key: "details",
-              label: t("viewDetails"),
-              icon: <InfoCircleOutlined />,
-              onClick: () => setDetail(record),
-            },
-            {
-              key: "edit",
-              label: t("edit"),
-              icon: <EditOutlined />,
-              onClick: () => openEdit(record),
-            },
-            {
-              key: "delete",
-              label: t("remove"),
-              icon: <DeleteOutlined />,
-              danger: true,
-              confirm: {
-                title: t("removeProxyConfirm"),
-                onConfirm: () => remove.mutate(record.id),
-              },
-            },
-          ]}
-        />
-      ),
+      render: (_: unknown, record: Proxy) => rowActionsNode(record),
     },
   ];
+
+  const emptyText = <span className="cell-meta">{(proxies ?? []).length ? t("noMatchingLines") : t("proxiesEmpty")}</span>;
 
   return (
     <DashboardCard
       title={<CardHeading icon={<GlobalOutlined />} title={t("networkProxiesTitle")} desc={t("networkProxiesDesc")} />}
       extra={
-        <Space>
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           <ImportWithAiModal defaultTarget="proxies" />
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             {t("addProxy")}
           </Button>
-        </Space>
+        </div>
       }
     >
-      {mdUp ? (
-      isLoading && !proxies ? (
+      <div className="filter-bar mb-4">
+        <Select
+          value={poolFilter}
+          onChange={(next: string) => setPoolFilter(next)}
+          style={{ minWidth: 200 }}
+          showSearch={{ optionFilterProp: "label" }}
+          options={poolFilterOptions}
+          aria-label={t("poolFilterLabel")}
+        />
+      </div>
+      {error ? (
+        <ErrorState message={t("loadFailed")} retryLabel={t("retry")} onRetry={() => void refetch()} />
+      ) : isLoading && !proxies ? (
         <TableRowsSkeleton />
       ) : (
-      <Table
-        size="middle"
-        rowKey="id"
-        dataSource={proxies ?? []}
-        pagination={paging}
-        columns={columns}
-      />
-      )
-      ) : (
-        <MobileTable
-          loading={isLoading}
-          rowKey={(p) => String(p.id)}
-          dataSource={proxies ?? []}
-          columns={columns}
+        <DataTable<Proxy>
+          rowKey={(record) => String(record.id)}
+          dataSource={filteredProxies}
           pagination={paging}
-          title={(record) => (
-            <div className="flex gap-1">
-              <Button size="small" icon={<InfoCircleOutlined />} onClick={() => setDetail(record)} />
-              <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
-            </div>
-          )}
+          loading={isLoading}
+          locale={{ emptyText }}
+          mobile={{ title: (record) => rowActionsNode(record), empty: emptyText }}
+          columns={columns}
         />
       )}
       <ProxyFormModal

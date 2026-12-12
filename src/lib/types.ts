@@ -221,6 +221,8 @@ export interface Account {
   // endpoints - this names which ones actually hold a value. Real values:
   // api.accountCredentials (GET /settings/accounts/{id}/credentials).
   secrets_set?: string[];
+  // Pool mà tài khoản thuộc về (null = chưa có pool, tài khoản sẽ KHÔNG chạy).
+  pool_id: string | null;
 }
 
 export interface AccountCredentials {
@@ -299,6 +301,8 @@ export interface Proxy {
   // When the owning source was last called, and how it went.
   provider_last_used_at: string | null;
   provider_last_status: string | null;
+  // Pool mà proxy thuộc về (null = chưa có pool).
+  pool_id: string | null;
 }
 
 export type ProxyInput = Partial<
@@ -638,11 +642,15 @@ export interface ImportCommitParams {
   target: ImportTarget;
   platform: string;
   rows: ImportRow[];
+  // Pool gán cho mọi dòng nhập vào; bỏ trống = không gán.
+  pool_id?: string | null;
 }
 
 export interface ImportCommitResponse {
   created: number;
   failed: number;
+  // Số dòng nhập vào mà không có pool.
+  without_pool: number;
 }
 
 export interface TriggerTokenRefreshResponse {
@@ -898,4 +906,43 @@ export interface SourcePageSuggestion {
   posts: number;
   engagement: number;
   films: string[];
+}
+
+// Pool tài khoản + proxy: gom tài khoản và proxy của cùng một nền tảng thành
+// một nhóm chạy cùng nhau. Một pool thuộc đúng một nền tảng; một tài khoản /
+// proxy nằm tối đa trong một pool. Tài khoản không có pool sẽ KHÔNG chạy.
+export interface ProxyPool {
+  id: string;
+  name: string;
+  platform: string;
+  note: string | null;
+  account_count: number;
+  proxy_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProxyPoolCreateInput {
+  name: string;
+  platform: string;
+  note?: string;
+  // Id của tài khoản / proxy dạng chuỗi theo hợp đồng API.
+  account_ids: string[];
+  proxy_ids: string[];
+}
+
+export interface ProxyPoolUpdateInput {
+  name?: string;
+  note?: string;
+}
+
+export interface ProxyPoolMembersInput {
+  account_ids: string[];
+  proxy_ids: string[];
+}
+
+// Kết quả xoá pool: số tài khoản bị bỏ lại không có pool (sẽ ngừng chạy).
+export interface ProxyPoolDeleteResult {
+  ok?: boolean;
+  orphaned_accounts?: number;
 }

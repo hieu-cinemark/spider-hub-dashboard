@@ -1,12 +1,13 @@
 "use client";
 
 import { ClockCircleOutlined, CloseOutlined, PlusOutlined } from "@ant-design/icons";
-import { Button, Switch, Table, TimePicker, Tooltip, Typography } from "antd";
+import { Button, Switch, TimePicker, Tooltip } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
 import PlatformBadge from "@/components/PlatformBadge";
-import { useMdUp } from "@/hooks/useMdUp";
+import LastTriggeredCell from "@/components/settings/LastTriggeredCell";
+import DataTable from "@/components/ui/DataTable";
+import { ErrorState } from "@/components/ui/EmptyState";
 import { usePagedList } from "@/hooks/usePagedList";
 import {
   useCrawlSchedule,
@@ -16,7 +17,6 @@ import {
 } from "@/hooks/useSettings";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { TRIGGERABLE_PLATFORMS } from "@/lib/constants";
-import { formatRelativeTime } from "@/lib/format";
 import type { CrawlSchedule } from "@/lib/types";
 
 const NURTURE_SCHEDULE_PLATFORMS = new Set(["threads", "tiktok"]);
@@ -25,29 +25,46 @@ const DEFAULT_RUN_TIME = "07:00";
 const MAX_RUNS_PER_DAY = 8;
 const MIN_GAP_MINUTES = 60;
 
-const toMinutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
-
-/** Next free slot for "+": 6h after the last run, nudged forward until it is MIN_GAP_MINUTES from every run. */
-function nextRunTime(times: string[]): string {
-  let candidate = (toMinutes(times[times.length - 1] ?? DEFAULT_RUN_TIME) + 360) % 1440;
-  for (let i = 0; i < 24; i++) {
-    const ok = times.every((t) => {
-      const d = Math.abs(toMinutes(t) - candidate);
-      return Math.min(d, 1440 - d) >= MIN_GAP_MINUTES;
-    });
-    if (ok) break;
-    candidate = (candidate + 60) % 1440;
-  }
-  return `${String(Math.floor(candidate / 60)).padStart(2, "0")}:${String(candidate % 60).padStart(2, "0")}`;
+/*** Đổi "HH:mm" thành số phút tính từ 0h. ***/
+function toMinutes(hm: string): number {
+  return Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 }
 
-// One row per platform we can trigger, whether or not it has a
-// crawl_schedules row yet (a platform with no row just hasn't had its
-// schedule saved for the first time - see cinemark-api's
-// upsert_crawl_schedule) - not showing it at all until then would make the
-// card look incomplete/broken rather than "not configured yet".
+/*** Đổi số phút tính từ 0h về chuỗi "HH:mm". ***/
+function toClockText(minutes: number): string {
+  const hours = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const mins = String(minutes % 60).padStart(2, "0");
+  return `${hours}:${mins}`;
+}
+
+/**
+ * Mốc giờ trống kế tiếp cho nút "+": 6 giờ sau lần chạy cuối, rồi đẩy dần
+ * cho tới khi cách mọi lần chạy khác ít nhất MIN_GAP_MINUTES.
+ */
+function nextRunTime(times: string[]): string {
+  let candidate = (toMinutes(times[times.length - 1] ?? DEFAULT_RUN_TIME) + 360) % 1440;
+
+  for (let step = 0; step < 24; step++) {
+    const farEnoughFromEveryRun = times.every((time) => {
+      const distance = Math.abs(toMinutes(time) - candidate);
+      return Math.min(distance, 1440 - distance) >= MIN_GAP_MINUTES;
+    });
+    if (farEnoughFromEveryRun) {
+      break;
+    }
+    candidate = (candidate + 60) % 1440;
+  }
+
+  return toClockText(candidate);
+}
+
+/**
+ * Một dòng cho mỗi nền tảng có thể kích hoạt, kể cả khi chưa có bản ghi lịch
+ * trong cơ sở dữ liệu - nền tảng chưa lưu lịch lần nào thì hiện "chưa đặt
+ * lịch", chứ không ẩn đi (ẩn đi làm card trông như bị thiếu).
+ */
 function rowFor(platform: string, schedules: CrawlSchedule[] | undefined): CrawlSchedule {
-  const found = schedules?.find((s) => s.platform === platform);
+  const found = schedules?.find((schedule) => schedule.platform === platform);
   return {
     platform,
     run_time: found?.run_time ?? DEFAULT_RUN_TIME,
@@ -60,12 +77,22 @@ function rowFor(platform: string, schedules: CrawlSchedule[] | undefined): Crawl
   };
 }
 
-// 1-3 daily runs: one TimePicker per run, "+" adds one (6h after the last), "x" removes one. The API rejects runs
-// closer than MIN_GAP_MINUTES apart and shows its error toast; the picker snaps back to the saved value.
+/**
+ * Sửa danh sách giờ chạy trong một ô bảng.
+ *
+ * 1-3 lần chạy mỗi ngày: một TimePicker cho mỗi lần, nút "+" thêm một lần
+ * (6 giờ sau lần cuối), nút "x" xoá một lần. API từ chối các lần cách nhau
+ * dưới MIN_GAP_MINUTES và hiện lỗi; ô chọn sẽ nhảy về giá trị đã lưu.
+ */
 function RunTimesEditor({ record, onSave }: { record: CrawlSchedule; onSave: (runTimes: string[]) => void }) {
   const { t } = useTranslation();
   const times = record.run_times ?? [record.run_time];
-  const save = (next: string[]) => onSave([...new Set(next)].sort());
+
+  /*** Gộp trùng, sắp xếp rồi đẩy lên server. ***/
+  function save(next: string[]) {
+    onSave([...new Set(next)].sort());
+  }
+
   return (
     <div className="flex flex-col gap-1">
       {times.map((time, index) => (
@@ -75,39 +102,110 @@ function RunTimesEditor({ record, onSave }: { record: CrawlSchedule; onSave: (ru
             format={TIME_FORMAT}
             value={dayjs(time, TIME_FORMAT)}
             allowClear={false}
+            aria-label={t("columnRunTime")}
             onChange={(value: Dayjs | null) => {
-              if (!value) return;
-              save(times.map((existing, i) => (i === index ? value.format(TIME_FORMAT) : existing)));
+              if (!value) {
+                return;
+              }
+              save(times.map((existing, at) => (at === index ? value.format(TIME_FORMAT) : existing)));
             }}
           />
-          {times.length > 1 && (
+          {times.length > 1 ? (
             <Tooltip title={t("removeRunTime")}>
-              <Button size="small" type="text" icon={<CloseOutlined />} onClick={() => save(times.filter((_, i) => i !== index))} />
+              <Button
+                size="small"
+                type="text"
+                icon={<CloseOutlined />}
+                aria-label={t("removeRunTime")}
+                onClick={() => save(times.filter((_, at) => at !== index))}
+              />
             </Tooltip>
-          )}
+          ) : null}
         </div>
       ))}
-      {times.length < MAX_RUNS_PER_DAY && (
+      {times.length < MAX_RUNS_PER_DAY ? (
         <Tooltip title={t("runTimesHint")}>
-          <Button size="small" type="dashed" icon={<PlusOutlined />} className="self-start" onClick={() => save([...times, nextRunTime(times)])}>
+          <Button
+            size="small"
+            type="dashed"
+            icon={<PlusOutlined />}
+            className="self-start"
+            onClick={() => save([...times, nextRunTime(times)])}
+          >
             {t("addRunTime")}
           </Button>
         </Tooltip>
-      )}
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Sửa công tắc "làm nóng phiên trước/sau khi cào" cho một dòng.
+ *
+ * Facebook không có bước làm nóng nên ô này để trống; các nền tảng còn lại
+ * đều có hai công tắc, tắt nếu backend không hỗ trợ.
+ */
+function WarmupCell({
+  record,
+  loading,
+  onPersist,
+}: {
+  record: CrawlSchedule;
+  loading: boolean;
+  onPersist: (patch: Partial<CrawlSchedule>) => void;
+}) {
+  const { t } = useTranslation();
+  if (record.platform === "facebook") {
+    return null;
+  }
+
+  const allowed = NURTURE_SCHEDULE_PLATFORMS.has(record.platform);
+  const beforeHint = allowed ? t("nurtureBeforeCrawlHint") : t("nurtureScheduleUnsupported");
+  const afterHint = allowed ? t("nurtureAfterCrawlHint") : t("nurtureScheduleUnsupported");
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Tooltip title={beforeHint}>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="micro-label">{t("nurtureWarmupBeforeShort")}</span>
+          <Switch
+            size="small"
+            disabled={!allowed}
+            checked={allowed && record.nurture_before}
+            aria-label={t("nurtureWarmupBeforeShort")}
+            loading={loading}
+            onChange={(checked) => onPersist({ nurture_before: checked })}
+          />
+        </span>
+      </Tooltip>
+      <Tooltip title={afterHint}>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="micro-label">{t("nurtureWarmupAfterShort")}</span>
+          <Switch
+            size="small"
+            disabled={!allowed}
+            checked={allowed && record.nurture_after}
+            aria-label={t("nurtureWarmupAfterShort")}
+            loading={loading}
+            onChange={(checked) => onPersist({ nurture_after: checked })}
+          />
+        </span>
+      </Tooltip>
     </div>
   );
 }
 
 export default function CrawlScheduleCard() {
   const { t } = useTranslation();
-  const mdUp = useMdUp();
-  const { data: schedules, isLoading } = useCrawlSchedule();
+  const { data: schedules, isLoading, error, refetch } = useCrawlSchedule();
   const setSchedule = useSetCrawlSchedule();
 
-  const rows = TRIGGERABLE_PLATFORMS.map((p) => rowFor(p, schedules));
+  const rows = TRIGGERABLE_PLATFORMS.map((platform) => rowFor(platform, schedules));
   const schedulePaging = usePagedList(rows);
   const paging = schedulePaging.paging((n) => t("tableTotal", { n: n.toLocaleString() }));
 
+  /*** Ghép bản sửa vào bản ghi rồi lưu lịch của nền tảng đó. ***/
   function persist(record: CrawlSchedule, patch: Partial<CrawlSchedule>) {
     setSchedule.mutate({
       platform: record.platform,
@@ -120,18 +218,23 @@ export default function CrawlScheduleCard() {
     });
   }
 
-  const columns: ResponsiveColumnType<CrawlSchedule>[] = [
+  /*** Dòng này có đang lưu dở không - dùng để hiện trạng thái loading đúng ô. ***/
+  function isRowSaving(record: CrawlSchedule): boolean {
+    return setSchedule.isPending && setSchedule.variables?.platform === record.platform;
+  }
+
+  const columns = [
     {
       title: t("platform"),
       dataIndex: "platform",
       width: 160,
       mobilePrimary: true,
-      render: (p: string) => <PlatformBadge platform={p} size={22} />,
+      render: (platform: string) => <PlatformBadge platform={platform} size={22} />,
     },
     {
       title: t("columnRunTime"),
       key: "run_time",
-      width: 190,
+      width: 200,
       render: (_: unknown, record: CrawlSchedule) => (
         <RunTimesEditor record={record} onSave={(runTimes) => persist(record, { run_times: runTimes })} />
       ),
@@ -139,13 +242,14 @@ export default function CrawlScheduleCard() {
     {
       title: t("enabled"),
       key: "enabled",
-      align: "center",
+      align: "center" as const,
       width: 80,
       render: (_: unknown, record: CrawlSchedule) => (
         <Switch
           size="small"
           checked={record.enabled}
-          loading={setSchedule.isPending && setSchedule.variables?.platform === record.platform}
+          aria-label={t("enabled")}
+          loading={isRowSaving(record)}
           onChange={(checked) => persist(record, { enabled: checked })}
         />
       ),
@@ -153,50 +257,20 @@ export default function CrawlScheduleCard() {
     {
       title: t("columnSessionWarmup"),
       key: "warmup",
-      width: 200,
-      render: (_: unknown, record: CrawlSchedule) => {
-        if (record.platform === "facebook") return null;
-        const allowed = NURTURE_SCHEDULE_PLATFORMS.has(record.platform);
-        const loading = setSchedule.isPending && setSchedule.variables?.platform === record.platform;
-        return (
-          <div className="flex flex-wrap items-center gap-4">
-            <Tooltip title={allowed ? t("nurtureBeforeCrawlHint") : t("nurtureScheduleUnsupported")}>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="text-[11px] text-[var(--muted)]">{t("nurtureWarmupBeforeShort")}</span>
-                <Switch
-                  size="small"
-                  disabled={!allowed}
-                  checked={allowed && record.nurture_before}
-                  loading={loading}
-                  onChange={(checked) => persist(record, { nurture_before: checked })}
-                />
-              </span>
-            </Tooltip>
-            <Tooltip title={allowed ? t("nurtureAfterCrawlHint") : t("nurtureScheduleUnsupported")}>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="text-[11px] text-[var(--muted)]">{t("nurtureWarmupAfterShort")}</span>
-                <Switch
-                  size="small"
-                  disabled={!allowed}
-                  checked={allowed && record.nurture_after}
-                  loading={loading}
-                  onChange={(checked) => persist(record, { nurture_after: checked })}
-                />
-              </span>
-            </Tooltip>
-          </div>
-        );
-      },
+      width: 210,
+      render: (_: unknown, record: CrawlSchedule) => (
+        <WarmupCell
+          record={record}
+          loading={isRowSaving(record)}
+          onPersist={(patch) => persist(record, patch)}
+        />
+      ),
     },
     {
       title: t("columnLastTriggered"),
       key: "last_triggered_date",
-      render: (_: unknown, record: CrawlSchedule) =>
-        record.last_triggered_date ? (
-          <span className="text-xs text-[var(--muted)]">{formatRelativeTime(record.last_triggered_date, t)}</span>
-        ) : (
-          <Typography.Text type="secondary">{t("crawlScheduleNotSet")}</Typography.Text>
-        ),
+      width: 160,
+      render: (_: unknown, record: CrawlSchedule) => <LastTriggeredCell value={record.last_triggered_date} />,
     },
   ];
 
@@ -205,42 +279,41 @@ export default function CrawlScheduleCard() {
       title={<CardHeading icon={<ClockCircleOutlined />} title={t("crawlScheduleTitle")} desc={t("crawlScheduleDesc")} />}
     >
       <DiscoveryToggle />
-      {mdUp ? (
-      <Table
-        size="middle"
-        loading={isLoading}
-        rowKey="platform"
-        dataSource={rows}
-        pagination={paging}
-        columns={columns}
-      />
+      {error ? (
+        <ErrorState message={t("loadFailed")} retryLabel={t("retry")} onRetry={() => void refetch()} />
       ) : (
-        <MobileTable
+        <DataTable<CrawlSchedule>
           loading={isLoading}
-          rowKey={(r) => r.platform}
+          rowKey="platform"
           dataSource={rows}
-          columns={columns}
           pagination={paging}
+          columns={columns}
         />
       )}
     </DashboardCard>
   );
 }
 
-// Công tắc "AI tự thêm nguồn cào": tắt thì scheduler không chạy hashtag/query discovery và duyệt trang nguồn gợi ý -
-// chỉ cào các từ khoá / trang đang có (cinemark-api scheduler._discovery_enabled).
+/**
+ * Công tắc "AI tự thêm nguồn cào".
+ *
+ * Tắt thì scheduler không chạy hashtag/query discovery và không duyệt trang
+ * nguồn gợi ý - chỉ cào các từ khoá / trang đang có.
+ */
 function DiscoveryToggle() {
   const { t } = useTranslation();
   const { data, isLoading } = useDiscoverySettings();
   const setEnabled = useSetDiscoveryEnabled();
+
   return (
-    <div className="mb-3 flex items-start justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-deep)] px-3 py-2">
-      <div>
-        <div className="text-sm font-medium">{t("discoveryToggleTitle")}</div>
-        <div className="text-xs text-[var(--muted)]">{t("discoveryToggleDesc")}</div>
+    <div className="mb-3 flex items-start justify-between gap-3 rounded-[10px] border border-[var(--line)] bg-[var(--paper-deep)] px-3 py-2">
+      <div className="min-w-0">
+        <div className="cell-primary">{t("discoveryToggleTitle")}</div>
+        <div className="cell-meta">{t("discoveryToggleDesc")}</div>
       </div>
       <Switch
         checked={data?.enabled ?? true}
+        aria-label={t("discoveryToggleTitle")}
         loading={isLoading || setEnabled.isPending}
         onChange={(checked) => setEnabled.mutate(checked)}
       />

@@ -1,11 +1,13 @@
 "use client";
 
-import { CloudServerOutlined, PlusOutlined } from "@ant-design/icons";
-import { Button, Popconfirm, Table, Tag, Tooltip, Typography } from "antd";
+import { CloudServerOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { Button } from "antd";
 import { useState } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
-import { useMdUp } from "@/hooks/useMdUp";
+import TableActions, { type TableAction } from "@/components/TableActions";
+import DataTable from "@/components/ui/DataTable";
+import { ErrorState } from "@/components/ui/EmptyState";
+import StatusBadge from "@/components/ui/StatusBadge";
 import { usePagedList } from "@/hooks/usePagedList";
 import { useDeleteProxyProvider, useProxyProviders, useSetProxyProvider } from "@/hooks/useSettings";
 import { useTranslation } from "@/i18n/LocaleProvider";
@@ -13,10 +15,45 @@ import { formatRelativeTime } from "@/lib/format";
 import type { ProxyProvider, ProxyProviderInput } from "@/lib/types";
 import ProxyProviderFormModal from "./ProxyProviderFormModal";
 
+/*** Nhãn cho biết khoá API đã được lưu trong cơ sở dữ liệu hay chưa. ***/
+function TokenTag({ provider }: { provider: ProxyProvider }) {
+  const { t } = useTranslation();
+  if (!provider.token_set) {
+    return <StatusBadge tone="warning">{t("proxyProviderTokenMissing")}</StatusBadge>;
+  }
+  return <StatusBadge tone="ok">{t("proxyProviderTokenInDb")}</StatusBadge>;
+}
+
+/*** Lần dùng gần nhất: thời điểm tương đối + kết quả, hoặc "chưa dùng". ***/
+function UsageCell({ provider }: { provider: ProxyProvider }) {
+  const { t } = useTranslation();
+  if (!provider.last_used_at) {
+    return <span className="cell-meta">{t("proxyProviderNeverUsed")}</span>;
+  }
+
+  const succeeded = Boolean(provider.last_status?.startsWith("ok"));
+  if (succeeded) {
+    return (
+      <div className="flex min-w-0 flex-col items-start gap-0.5">
+        <span className="cell-meta tabular-nums">{formatRelativeTime(provider.last_used_at, t)}</span>
+        <StatusBadge tone="ok" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-0.5">
+      <span className="cell-meta tabular-nums">{formatRelativeTime(provider.last_used_at, t)}</span>
+      <StatusBadge tone="danger" title={provider.last_status ?? undefined}>
+        {provider.last_status ?? t("proxyProviderNeverUsed")}
+      </StatusBadge>
+    </div>
+  );
+}
+
 export default function ProxyProvidersCard() {
   const { t } = useTranslation();
-  const mdUp = useMdUp();
-  const { data: providers, isLoading } = useProxyProviders();
+  const { data: providers, isLoading, error, refetch } = useProxyProviders();
   const setProvider = useSetProxyProvider();
   const deleteProvider = useDeleteProxyProvider();
   const [editing, setEditing] = useState<ProxyProvider | null>(null);
@@ -25,6 +62,7 @@ export default function ProxyProvidersCard() {
   const rows = providers ?? [];
   const paging = usePagedList(rows).paging((n) => t("tableTotal", { n: n.toLocaleString() }));
 
+  /*** Lưu một nhà cung cấp proxy rồi đóng form khi thành công. ***/
   function submit(key: string, input: ProxyProviderInput) {
     setProvider.mutate(
       { key, input },
@@ -37,110 +75,109 @@ export default function ProxyProvidersCard() {
     );
   }
 
-  const tokenTag = (r: ProxyProvider) =>
-    r.token_set ? (
-      <Tag color="green">{t("proxyProviderTokenInDb")}</Tag>
-    ) : (
-      <Tag color="orange">{t("proxyProviderTokenMissing")}</Tag>
-    );
+  const rowActions = (record: ProxyProvider): TableAction[] => [
+    {
+      key: "edit",
+      label: t("edit"),
+      icon: <EditOutlined />,
+      onClick: () => setEditing(record),
+    },
+    {
+      key: "delete",
+      label: t("remove"),
+      icon: <DeleteOutlined />,
+      danger: true,
+      confirm: {
+        title: t("proxyProviderDeleteConfirm"),
+        onConfirm: () => deleteProvider.mutate(record.key),
+      },
+    },
+  ];
 
-  const proxyCount = (r: ProxyProvider) => <Tag>{r.proxy_count ?? 0}</Tag>;
+  const rowActionsNode = (record: ProxyProvider) => <TableActions actions={rowActions(record)} />;
 
-  const usage = (r: ProxyProvider) =>
-    r.last_used_at ? (
-      <div className="flex flex-col gap-1">
-        <span className="text-xs text-[var(--muted)]">{formatRelativeTime(r.last_used_at, t)}</span>
-        {r.last_status && r.last_status.startsWith("ok") ? (
-          <Tag color="green">OK</Tag>
-        ) : (
-          <Tooltip title={r.last_status}>
-            <Tag color="red" className="max-w-[200px] break-all">
-              {r.last_status ?? t("proxyProviderNeverUsed")}
-            </Tag>
-          </Tooltip>
-        )}
-      </div>
-    ) : (
-      <Typography.Text type="secondary">{t("proxyProviderNeverUsed")}</Typography.Text>
-    );
-
-  const columns: ResponsiveColumnType<ProxyProvider>[] = [
+  const columns = [
     {
       title: t("proxyProviderKey"),
       dataIndex: "key",
       width: 200,
       mobilePrimary: true,
-      render: (k: string) => <code className="break-all">{k}</code>,
+      render: (key: string) => (
+        <code className="truncate-1 font-mono text-[12.5px] text-[var(--ink)]" title={key}>
+          {key}
+        </code>
+      ),
     },
     {
       title: t("proxyProviderApiUrl"),
       dataIndex: "api_url",
-      render: (v: string) => <span className="break-all">{v || "—"}</span>,
+      render: (value: string) =>
+        value ? (
+          <span className="cell-secondary block truncate-1" title={value}>
+            {value}
+          </span>
+        ) : (
+          <span className="cell-meta">—</span>
+        ),
     },
-    { title: t("proxyProviderProxies"), key: "proxy_count", width: 140, render: (_: unknown, r: ProxyProvider) => proxyCount(r) },
-    { title: t("proxyProviderToken"), key: "token", width: 260, render: (_: unknown, r: ProxyProvider) => tokenTag(r) },
+    {
+      title: t("proxyProviderProxies"),
+      key: "proxy_count",
+      width: 120,
+      align: "right" as const,
+      render: (_: unknown, record: ProxyProvider) => (
+        <span className="font-mono tabular-nums text-[var(--ink)]">{record.proxy_count ?? 0}</span>
+      ),
+    },
+    {
+      title: t("proxyProviderToken"),
+      key: "token",
+      width: 200,
+      render: (_: unknown, record: ProxyProvider) => <TokenTag provider={record} />,
+    },
     {
       title: t("columnLastTriggered"),
       key: "last_used_at",
-      width: 220,
-      render: (_: unknown, r: ProxyProvider) => usage(r),
+      width: 200,
+      render: (_: unknown, record: ProxyProvider) => <UsageCell provider={record} />,
     },
     {
-      title: "",
+      title: t("actions"),
       key: "actions",
-      width: 150,
       mobileHidden: true,
-      render: (_: unknown, r: ProxyProvider) => (
-        <div className="flex gap-2">
-          <Button onClick={() => setEditing(r)}>{t("edit")}</Button>
-          <Popconfirm
-            title={t("proxyProviderDeleteConfirm")}
-            okText={t("remove")}
-            cancelText={t("cancel")}
-            onConfirm={() => deleteProvider.mutate(r.key)}
-          >
-            <Button danger>{t("remove")}</Button>
-          </Popconfirm>
-        </div>
-      ),
+      render: (_: unknown, record: ProxyProvider) => rowActionsNode(record),
     },
   ];
 
+  const emptyText = <span className="cell-meta">{rows.length ? t("noMatchingLines") : t("proxyProvidersEmpty")}</span>;
+
   return (
     <DashboardCard
-      title={<CardHeading icon={<CloudServerOutlined />} title={t("proxyProvidersTitle")} desc={t("proxyProvidersDesc")} />}
+      title={
+        <CardHeading icon={<CloudServerOutlined />} title={t("proxyProvidersTitle")} desc={t("proxyProvidersDesc")} />
+      }
       extra={
         <Button icon={<PlusOutlined />} onClick={() => setAdding(true)}>
           {t("addProxyProvider")}
         </Button>
       }
     >
-      {mdUp ? (
-        <Table
-          size="middle"
+      {error ? (
+        <ErrorState message={t("loadFailed")} retryLabel={t("retry")} onRetry={() => void refetch()} />
+      ) : (
+        <DataTable<ProxyProvider>
           loading={isLoading}
           rowKey="key"
           dataSource={rows}
           pagination={paging}
+          locale={{ emptyText }}
+          mobile={{ title: (record) => rowActionsNode(record), empty: emptyText }}
           columns={columns}
-        />
-      ) : (
-        <MobileTable
-          loading={isLoading}
-          rowKey={(r) => r.key}
-          dataSource={rows}
-          columns={columns}
-          pagination={paging}
-          title={(record) => (
-            <Button size="small" onClick={() => setEditing(record)}>
-              {t("edit")}
-            </Button>
-          )}
         />
       )}
 
       <ProxyProviderFormModal
-        open={adding || !!editing}
+        open={adding || Boolean(editing)}
         provider={editing}
         loading={setProvider.isPending}
         onCancel={() => {

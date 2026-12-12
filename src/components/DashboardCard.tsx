@@ -1,32 +1,35 @@
+"use client";
+
 import { Card, type CardProps } from "antd";
 import type { ReactNode } from "react";
-
 import Hint, { SHORT_DESC_MAX } from "./Hint";
 
-export function CardHeading({ icon, title, desc }: { icon: ReactNode; title: string; desc?: string }) {
+/**
+ * Tiêu đề card kiểu comment trong code: `// QUEUE`.
+ *
+ * Chỉ một dòng chữ nhỏ, viết hoa, giãn chữ - không icon trang trí, không
+ * nền. Mô tả dài chuyển vào Hint để tiêu đề card không bị ngợp.
+ */
+export function CardHeading({ title, desc, icon }: { title: string; desc?: string; icon?: ReactNode }) {
   return (
-    <div className="flex items-center gap-2.5 py-0.5">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)]/16 text-[13px] text-[var(--accent-deep)]">
-        {icon}
-      </span>
-      <div className="flex min-w-0 flex-col">
-        <span className="flex items-center gap-1.5 text-[13px] font-semibold leading-snug text-[var(--ink)]">
-          {title}
-          {desc && desc.length > SHORT_DESC_MAX ? <Hint text={desc} /> : null}
+    <div className="flex min-w-0 items-center gap-1.5">
+      {icon ? (
+        <span className="shrink-0 text-[11px] text-[var(--accent-deep)]" aria-hidden>
+          {icon}
         </span>
-        {desc && desc.length <= SHORT_DESC_MAX ? (
-          <span className="whitespace-normal text-[11.5px] leading-snug text-[var(--muted)]">{desc}</span>
-        ) : null}
-      </div>
+      ) : null}
+      <span className="card-comment-title truncate-1">{title}</span>
+      {desc && desc.length > SHORT_DESC_MAX ? <Hint text={desc} /> : null}
     </div>
   );
 }
 
+/**
+ * Khung card duy nhất của app.
+ *
+ * Bề mặt chỉ sáng hơn nền một nấc, viền 1px xanh lá xám mờ, không bóng
+ * đổ. `dash-card` mang các override cho phần thân/header của antd Card.
+ */
 export default function DashboardCard({ className, ...props }: CardProps) {
-  return (
-    <Card
-      className={`dash-card !rounded-[14px] !border-[var(--line)] ${className ?? ""}`}
-      {...props}
-    />
-  );
+  return <Card className={`dash-card ${className ?? ""}`} {...props} />;
 }

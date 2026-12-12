@@ -3,7 +3,7 @@
 import { Collapse, Typography } from "antd";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "@/i18n/LocaleProvider";
-import { formatLogClock, LEVEL_BORDER, parseLogLines, type LogLevel } from "@/lib/logParser";
+import { formatLogClock, parseLogLines, type LogLevel } from "@/lib/logParser";
 import type { TranslationKey } from "@/i18n/translations";
 import type { RefreshStatus } from "@/lib/types";
 
@@ -14,16 +14,23 @@ const STATUS_KEY: Record<RefreshStatus, TranslationKey> = {
   failed: "refreshStatusFailed",
 };
 
-function LevelPill({ level }: { level: LogLevel }) {
-  const color = LEVEL_BORDER[level];
-  return (
-    <span
-      className="inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase"
-      style={{ backgroundColor: `${color}22`, color }}
-    >
-      {level === "warning" ? "warn" : level}
-    </span>
-  );
+/*** Nhãn level trong khung log nhỏ: chỉ chữ + màu token, không nền, không hex. ***/
+function levelClassName(level: LogLevel | null): string {
+  if (!level) {
+    return "term-line--debug term-line-level";
+  }
+  return `term-line--${level} term-line-level`;
+}
+
+/*** Nhãn level rút gọn: structlog ghi "warning" nhưng người đọc log quen "warn". ***/
+function levelText(level: LogLevel | null): string {
+  if (!level) {
+    return "—";
+  }
+  if (level === "warning") {
+    return "warn";
+  }
+  return level;
 }
 
 export default function RefreshLogPanel({ lines, status }: { lines: string[]; status: RefreshStatus }) {
@@ -50,32 +57,25 @@ export default function RefreshLogPanel({ lines, status }: { lines: string[]; st
             </Typography.Text>
           ),
           children: (
-            <div
-              ref={containerRef}
-              className="h-[180px] max-h-[180px] overflow-y-auto overscroll-contain rounded-xl bg-[#12141a] p-3 font-mono text-[12px] leading-6 text-[#d6e2f0]"
-            >
+            <div ref={containerRef} className="term-scroll h-[180px] max-h-[180px] rounded-[var(--radius-panel)] border border-[var(--line)]">
               {parsed.map((line, i) => (
                 <div
                   key={`${line.timestamp ?? "x"}-${i}`}
-                  className={`flex items-start gap-2 px-1 py-0.5 ${
-                    line.level === "error" || line.level === "critical"
-                      ? "log-row-error"
-                      : line.level === "warning"
-                        ? "log-row-warning"
-                        : ""
+                  className={`term-line !grid-cols-[9ch_6ch_minmax(0,1fr)] ${
+                    line.level ? `term-line--${line.level}` : ""
                   }`}
                 >
-                  <span className="w-[66px] shrink-0 tabular-nums text-[#6b7a90]">{formatLogClock(line.timestamp)}</span>
-                  {line.level && <LevelPill level={line.level} />}
-                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-all">
+                  <span className="term-line-clock">{formatLogClock(line.timestamp) || "—"}</span>
+                  <span className={levelClassName(line.level)}>{levelText(line.level)}</span>
+                  <span className="term-line-message min-w-0" title={line.raw}>
                     {line.message || " "}
                     {line.continuations.length > 0 && (
-                      <span className="mt-0.5 block text-[#8aa0b8]">{line.continuations.join("\n")}</span>
+                      <span className="mt-0.5 block text-[var(--muted)]">{line.continuations.join("\n")}</span>
                     )}
                   </span>
                 </div>
               ))}
-              {parsed.length === 0 && <span className="text-[#6b7a90]">{t("waitingForOutput")}</span>}
+              {parsed.length === 0 && <span className="text-[var(--muted)]">{t("waitingForOutput")}</span>}
             </div>
           ),
         },

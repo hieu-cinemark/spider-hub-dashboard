@@ -2,79 +2,139 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Biến màu cho hai chế độ sáng và tối. Đường viền --line phân cách các lớp nền. */
+/*
+ * TOKEN GIAO DIỆN "HACKER TERMINAL" - nguồn duy nhất cho màu, chữ và nhịp.
+ *
+ * Quy ước màu: mỗi màu chỉ có MỘT nghĩa trong toàn app.
+ *   --accent   xanh phosphor : đang chạy / ổn định / focus
+ *   --warn     hổ phách      : cảnh báo, sắp cạn, chậm
+ *   --danger   đỏ            : lỗi, thất bại
+ *   --info     cyan          : thông tin trung tính
+ *   --muted    xám xanh      : nhãn phụ, chú thích
+ * Không dùng màu nào trong số này để trang trí.
+ *
+ * Mặc định là chế độ tối. Chế độ sáng là "terminal giấy" - cùng bố cục,
+ * cùng nghĩa màu, chỉ đảo độ sáng bề mặt.
+ */
 
 :root {
-  /* Surfaces */
-  --paper: #f4f6f9;
-  --paper-deep: #eaeef3;
-  --card: #ffffff;
+  /* ---- Bề mặt: mỗi bậc sáng hơn bậc trước đúng một nấc ---- */
+  --paper: #eef1ea;
+  --paper-deep: #e4e9df;
+  --card: #fbfcf7;
   --elevated: #ffffff;
-  --sider: #ffffff;
-  --line: #e2e6ec;
-  --line-strong: #cbd3dd;
+  --sider: #f4f7ef;
+  --line: #cbd4c4;
+  --line-strong: #a9b6a0;
 
-  /* Text */
-  --ink: #0f172a;
-  --ink-soft: #475569;
-  --muted: #64748b;
+  /* ---- Chữ ---- */
+  --ink: #0f1a12;
+  --ink-soft: #33473a;
+  --muted: #4c6152;
 
-  /* Accents */
-  --accent: #2563eb;
-  --accent-deep: #1d4ed8;
-  --accent-soft: #3b82f6;
-  --accent-2: #7c3aed;
-  --accent-3: #0891b2;
+  /* ---- Màu nhấn (mỗi màu một nghĩa) ---- */
+  --accent: #0a6b1e;
+  --accent-deep: #0a6b1e;
+  --accent-soft: #128a2b;
+  --accent-2: #00627a;
+  --accent-3: #00627a;
+  --ok: #0a6b1e;
+  --warn: #8a5300;
+  --danger: #b3261e;
+  --info: #00627a;
 
-  --ok: #16a34a;
-  --warn: #d97706;
-  --danger: #dc2626;
+  /* ---- Thang nhịp ---- */
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-6: 24px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-card: 12px;
+  --radius-sheet: 14px;
 
-  --threads-ink: #111827;
-  --grid-line: rgba(37, 99, 235, 0.06);
+  /* ---- Terminal ---- */
+  --app-header-height: 48px;
+  --scanline-opacity: 0.5;
+  --terminal-grid: rgba(10, 107, 30, 0.07);
+
+  --threads-ink: #0f1a12;
+  --grid-line: rgba(10, 107, 30, 0.08);
+
+  /* Bí danh cũ, giữ để các component đang dùng --tag-* không mất màu.
+     Giá trị luôn trỏ về token ngữ nghĩa, không phải bảng màu thứ hai. */
+  --tag-ok: var(--ok);
+  --tag-info: var(--info);
+  --tag-blue: var(--info);
+  --tag-warn: var(--warn);
+  --tag-orange: var(--warn);
+  --tag-danger: var(--danger);
+  --tag-neutral: var(--muted);
 
   color-scheme: light;
 }
 
 html.dark {
-  /* Surfaces */
-  --paper: #0b0f14;
-  --paper-deep: #10151c;
-  --card: #141a22;
-  --elevated: #1b222c;
-  --sider: #10151c;
-  --line: #28313d;
-  --line-strong: #38434f;
+  /* ---- Bề mặt: gần đen, hơi ngả xanh lá ---- */
+  --paper: #080b09;
+  --paper-deep: #0b100d;
+  --card: #0d130f;
+  --elevated: #121a14;
+  --sider: #090e0b;
+  --line: #1f2a23;
+  --line-strong: #33413a;
 
-  /* Text */
-  --ink: #e8edf3;
-  --ink-soft: #9aa7b5;
-  --muted: #667586;
+  /* ---- Chữ ---- */
+  --ink: #dbe7de;
+  --ink-soft: #a7b8ac;
+  --muted: #8b9c90;
 
-  /* Accents */
-  --accent: #3b82f6;
-  /* On a dark surface the accent itself is too dark to read as text, so
-     labels use the lighter sibling of the same hue. */
-  --accent-deep: #60a5fa;
-  --accent-soft: #2563eb;
-  --accent-2: #a78bfa;
-  --accent-3: #22d3ee;
+  /* ---- Màu nhấn: xanh phosphor cho "đang chạy/ổn" và focus ---- */
+  --accent: #39ff14;
+  /* Trên nền tối, bản sáng của accent vẫn đọc tốt ở cỡ chữ nhỏ; dùng nó
+     cho nhãn thay vì hạ sáng accent gốc. */
+  --accent-deep: #46f326;
+  --accent-soft: #1f8f22;
+  --accent-2: #4ad7e8;
+  --accent-3: #4ad7e8;
+  --ok: #39ff14;
+  --warn: #ffb000;
+  --danger: #ff6b5e;
+  --info: #4ad7e8;
 
-  --ok: #22c55e;
-  --warn: #f59e0b;
-  --danger: #ef4444;
+  --scanline-opacity: 0.35;
+  --terminal-grid: rgba(57, 255, 20, 0.05);
 
-  --threads-ink: #e8edf3;
-  --grid-line: rgba(59, 130, 246, 0.07);
+  --threads-ink: #dbe7de;
+  --grid-line: rgba(57, 255, 20, 0.06);
+
+  --tag-ok: var(--ok);
+  --tag-info: var(--info);
+  --tag-blue: var(--info);
+  --tag-warn: var(--warn);
+  --tag-orange: var(--warn);
+  --tag-danger: var(--danger);
+  --tag-neutral: var(--muted);
 
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  /* Chữ mono là chữ mặc định của app: số liệu, ID, nhãn, bảng, log. */
+  --font-sans: var(--font-jetbrains);
   --font-mono: var(--font-jetbrains);
+  /* Chữ sans chỉ dành cho đoạn văn dài (nội dung bài, bình luận). */
+  --font-prose: var(--font-inter);
+
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
 }
 
 html,
@@ -85,8 +145,13 @@ body {
 body {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Mono là chữ nền của cả app - một bàn điều khiển, không phải trang
+     quảng cáo. Đoạn văn dài (nội dung bài viết, bình luận) chuyển sang
+     .font-prose để vẫn đọc dễ. */
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
   font-weight: 400;
+  font-size: 13px;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
@@ -96,6 +161,25 @@ kbd,
 samp,
 .font-mono {
   font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chữ sans dành riêng cho đoạn văn dài; mọi thứ khác dùng mono. */
+.font-prose {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Người dùng bật "giảm chuyển động": tắt mọi hoạt ảnh trang trí, gồm con
+   trỏ nhấp nháy của prompt và lớp quét màn hình. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Giữ thanh cuộn mảnh để người dùng nhận ra vùng cuộn trong bảng, hộp thoại và ngăn bên. */
@@ -157,12 +241,12 @@ samp,
    the page from ever overflowing sideways: the rail never participates in
    the width calculation. */
 .app-content-offset {
-  margin-inline-start: 232px;
+  margin-inline-start: 208px;
   width: auto;
 }
 
 .app-content-offset--collapsed {
-  margin-inline-start: 64px;
+  margin-inline-start: 56px;
 }
 
 @media (max-width: 1023px) {
@@ -207,12 +291,13 @@ samp,
 }
 
 .app-sider .ant-menu-item {
-  height: 36px;
-  line-height: 36px;
-  margin-inline: 8px !important;
-  width: calc(100% - 16px) !important;
-  font-size: 13.5px;
-  border-radius: 8px;
+  height: 30px;
+  line-height: 30px;
+  margin-inline: 6px !important;
+  width: calc(100% - 12px) !important;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 12.5px;
+  border-radius: 4px;
   /* !important: antd's own menu colours would otherwise win and leave pale text on the light sidebar. */
   color: var(--ink-soft) !important;
 }
@@ -221,12 +306,14 @@ samp,
   font-size: 15px;
 }
 
-/* Active state: one accent-tinted row, a quiet left rule. No gradient fill,
-   no glow - the row reads as selected without shouting. */
+/* Trạng thái chọn: nền pha rất nhạt + một gạch dọc màu nhấn bên trái.
+   Không đổ nền đặc - mục đang chọn phải đọc ra ngay nhưng không lấn át
+   nội dung trang. */
 .app-sider .ant-menu-item-selected {
-  background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+  background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
   color: var(--ink) !important;
   font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .app-sider .ant-menu-item-selected::after {
@@ -266,20 +353,28 @@ samp,
 /* Đầu trang */
 
 .app-header.ant-layout-header {
-  height: auto;
-  min-height: 60px;
-  padding-block: 10px;
+  /* Chiều cao header phải cố định (không auto) để header bảng ghim được
+     ngay dưới nó bằng `top: var(--app-header-height)`. */
+  height: var(--app-header-height);
+  min-height: var(--app-header-height);
+  padding-block: 0;
   line-height: 1.25;
-  background: var(--card) !important;
-  border-bottom: 1px solid var(--line);
+  background: var(--paper-deep) !important;
+  border-bottom: 1px solid var(--line-strong);
 }
 
-/* On mobile the header carries a second, scrollable row of status chips -
-   a hard min-height would make that row overlap the title. */
-@media (max-width: 639px) {
+/* Dưới lg header có thêm một dòng trạng thái cuộn ngang, nên chiều cao
+   tăng lên - và token `--app-header-height` phải tăng theo, nếu không
+   header bảng ghim sẽ chui xuống dưới nó. */
+@media (max-width: 1023px) {
+  :root {
+    --app-header-height: 74px;
+  }
+
   .app-header.ant-layout-header {
-    min-height: 0;
-    padding-block: 8px;
+    height: auto;
+    min-height: var(--app-header-height);
+    padding-block: 6px;
   }
 }
 
@@ -399,40 +494,6 @@ samp,
   vertical-align: middle;
 }
 
-/* One badge palette for the whole app: soft tinted fill + same-hue border +
-   strong same-hue text. */
-:root {
-  --tag-ok: #16a34a;
-  --tag-info: #2563eb;
-  --tag-blue: #2563eb;
-  --tag-warn: #d97706;
-  --tag-orange: #ea580c;
-  --tag-danger: #dc2626;
-  --tag-neutral: #64748b;
-}
-html.dark {
-  --tag-ok: #22c55e;
-  --tag-info: #60a5fa;
-  --tag-blue: #60a5fa;
-  --tag-warn: #f59e0b;
-  --tag-orange: #fb923c;
-  --tag-danger: #ef4444;
-  --tag-neutral: #94a3b8;
-}
-.ant-tag.ant-tag-success,
-.ant-tag.ant-tag-green { --tag-c: var(--tag-ok); }
-.ant-tag.ant-tag-processing,
-.ant-tag.ant-tag-cyan { --tag-c: var(--tag-info); }
-.ant-tag.ant-tag-blue,
-.ant-tag.ant-tag-geekblue { --tag-c: var(--tag-blue); }
-.ant-tag.ant-tag-warning,
-.ant-tag.ant-tag-gold { --tag-c: var(--tag-warn); }
-.ant-tag.ant-tag-volcano,
-.ant-tag.ant-tag-orange { --tag-c: var(--tag-orange); }
-.ant-tag.ant-tag-error,
-.ant-tag.ant-tag-red,
-.ant-tag.ant-tag-magenta { --tag-c: var(--tag-danger); }
-.ant-tag.ant-tag-default { --tag-c: var(--tag-neutral); }
 .ant-tag[class*="ant-tag-"]:is(
     .ant-tag-success, .ant-tag-green, .ant-tag-processing, .ant-tag-cyan, .ant-tag-blue, .ant-tag-geekblue,
     .ant-tag-warning, .ant-tag-gold, .ant-tag-volcano, .ant-tag-orange, .ant-tag-error, .ant-tag-red,
@@ -468,16 +529,62 @@ html.dark {
 .dash-card.ant-card {
   background: var(--card);
   border-color: var(--line);
-  overflow: hidden;
+  /* `clip` thay vì `hidden`: cùng cắt phần tràn ra ngoài bo góc, nhưng
+     KHÔNG tạo scroll container - nhờ vậy header bảng ghim theo trang được.
+     `hidden` biến card thành khung cuộn không cuộn được, làm sticky chết. */
+  overflow: clip;
 }
 
 .dash-card.ant-card .ant-card-head {
   border-bottom-color: var(--line);
-  min-height: 48px;
-  padding: 0 16px;
+  min-height: 40px;
+  padding: 0 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
   background: transparent;
+}
+
+/* Tiêu đề card là `white-space: nowrap` của antd; để nguyên thì một tiêu
+   đề dài đặt chiều rộng tối thiểu cho cả card và đẩy card rộng hơn cột
+   chứa nó trên màn hẹp. Cho phép phần tiêu đề co lại và cắt bằng
+   ellipsis thay vì nới card. */
+.dash-card.ant-card,
+.dash-card.ant-card .ant-card-head,
+.dash-card.ant-card .ant-card-head-wrapper,
+.dash-card.ant-card .ant-card-head-title,
+.dash-card.ant-card .ant-card-extra {
+  min-width: 0;
+}
+
+.dash-card.ant-card {
+  max-width: 100%;
+}
+
+.dash-card.ant-card .ant-card-head-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Đầu card: tiêu đề và cụm hành động (`extra`) cùng một hàng, căn giữa theo
+   chiều dọc như actions của SectionHeader. Khi hàng không đủ rộng (mobile)
+   thì cụm hành động xuống dòng dưới tiêu đề thay vì nuốt mất tiêu đề. */
+.dash-card.ant-card .ant-card-head-wrapper {
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 8px;
+  padding-block: 8px;
+}
+
+.dash-card.ant-card .ant-card-head-title {
+  flex: 1 1 auto;
+  padding-block: 0;
+}
+
+.dash-card.ant-card .ant-card-extra {
+  margin-inline-start: auto;
+  padding-block: 0;
+  max-width: 100%;
 }
 
 .dash-card.ant-card .ant-card-body {
@@ -497,33 +604,68 @@ html.dark {
   min-height: 0;
 }
 
-/* Bảng */
+/* Bảng: mọi bảng dùng chung một khung, một kiểu header và một cách xử lý
+   chuỗi dài. Các quy tắc này áp cho cả bảng trong card, trong modal và bảng
+   đứng riêng (`.data-table`). */
 
 .dash-card .ant-table-wrapper,
 .ant-modal .ant-table-wrapper,
 .data-table.ant-table-wrapper {
   border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
+  border-radius: var(--radius-panel);
+  /* Xem chú thích ở `.dash-card`: `clip` để sticky còn hoạt động. */
+  overflow: clip;
   background: var(--card);
 }
 
-/* A table is a fixed-layout grid: the declared column widths are honoured
-   and the leftover space goes to the flexible column, so the table can
-   never grow past its container. Long values wrap or clamp inside their
-   cell instead of pushing the page sideways. */
+/* Header ghim trong bảng: thân bảng tự cuộn, header dính trên cùng của
+   chính khung cuộn đó. Không dùng `position: sticky` theo trang vì thẻ card
+   phải cắt nội dung tràn để giữ bo góc - mà mọi khung cắt đều tạo scroll
+   container, làm sticky theo trang chết. Cuộn trong bảng cũng đúng thứ
+   người vận hành cần: tiêu đề cột luôn hiện khi lướt 40 dòng. */
+.data-table-sticky .ant-table-content,
+.data-table-sticky .ant-table-body {
+  max-height: var(--data-table-max-height, 62vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Vệt tối mảnh ở đáy khung cuộn: báo "còn dòng phía dưới" để một dòng bị
+     cắt ngang đọc ra là còn nữa, không phải bảng bị lỗi. */
+  background:
+    linear-gradient(to top, color-mix(in srgb, var(--paper-deep) 92%, transparent), transparent 18px)
+    local;
+}
+
+/* Thanh cuộn dọc của bảng: mảnh, cùng màu đường viền, không chiếm chỗ. */
+.data-table-sticky .ant-table-content::-webkit-scrollbar,
+.data-table-sticky .ant-table-body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.data-table-sticky .ant-table-thead > tr > th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 6 !important;
+  /* Nền đục: dòng cuộn bên dưới không được lộ qua header. */
+  background: var(--paper-deep) !important;
+}
+
+/* Bảng cuộn ngang: KHÔNG ép `table-layout: fixed` + `width: 100%`, vì cặp
+   đó làm mọi cột co lại bằng nhau và cắt chữ vô lý. Khi có `scroll.x` thì
+   rc-table tự đặt `table-layout: auto` và `width: max-content`, để cột giữ
+   đúng độ rộng khai báo và chỉ cuộn khi tổng rộng hơn khung. */
 .dash-card .ant-table table,
 .ant-modal .ant-table table,
 .data-table.ant-table table {
-  width: 100% !important;
-  table-layout: fixed;
+  min-width: 100%;
 }
 
-/* `overflow-wrap: anywhere` matters here specifically: unbroken strings
-   (page links, proxy hosts) have no natural break point, so without it the
-   browser keeps them on one line and stretches the cell. */
+/* Chuỗi không có điểm ngắt tự nhiên (URL, host proxy, cookie) phải được
+   phép ngắt bất kỳ đâu, nếu không nó kéo cột rộng ra và đẩy nút hành động
+   khỏi khung. */
 .dash-card .ant-table-cell,
-.ant-modal .ant-table-cell {
+.ant-modal .ant-table-cell,
+.data-table .ant-table-cell {
   overflow-wrap: anywhere;
   word-break: normal;
 }
@@ -533,57 +675,64 @@ html.dark {
   max-width: 100%;
 }
 
+/* Header cột: nhãn nhỏ, viết hoa, chữ mono - đọc như tên trường trong log.
+   KHÔNG cắt bằng ellipsis: tiêu đề cột bị cắt là tiêu đề không đọc được. */
 .dash-card .ant-table-thead > tr > th,
-.ant-modal .ant-table-thead > tr > th {
+.ant-modal .ant-table-thead > tr > th,
+.data-table .ant-table-thead > tr > th {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
   font-size: 10px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  padding: 9px 14px !important;
-  background: color-mix(in srgb, var(--paper-deep) 55%, var(--card)) !important;
+  padding: 8px 12px !important;
+  background: var(--paper-deep) !important;
   color: var(--muted) !important;
-  border-bottom: 1px solid var(--line) !important;
-  line-height: 1.3 !important;
+  border-bottom: 1px solid var(--line-strong) !important;
+  line-height: 1.4 !important;
 }
 
 .dash-card .ant-table-tbody > tr > td,
-.ant-modal .ant-table-tbody > tr > td {
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  padding: 10px 14px !important;
+.ant-modal .ant-table-tbody > tr > td,
+.data-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 12px !important;
   vertical-align: middle;
-  font-size: 13.5px;
-  line-height: 1.45;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--ink);
 }
 
 .data-table-roomy.ant-table-wrapper .ant-table-tbody > tr > td {
-  padding: 16px 14px !important;
+  padding: 14px 12px !important;
   vertical-align: top;
 }
 
 .data-table-roomy.ant-table-wrapper .ant-table-tbody > tr > td.ant-table-selection-column {
   vertical-align: middle;
-  padding-top: 28px !important;
+  padding-top: 26px !important;
 }
 
 .dash-card .ant-table-tbody > tr:last-child > td,
-.ant-modal .ant-table-tbody > tr:last-child > td {
+.ant-modal .ant-table-tbody > tr:last-child > td,
+.data-table .ant-table-tbody > tr:last-child > td {
   border-bottom: none;
 }
 
-/* Rows alternate very faintly - enough to track a row across a wide table,
-   not enough to look like a striped report. */
+/* Dòng kẻ ngang mảnh thay cho sọc: đủ để dõi một dòng qua bảng rộng, không
+   biến bảng thành báo cáo in sọc. */
 .dash-card .ant-table-tbody > tr:nth-child(even) > td,
-.ant-modal .ant-table-tbody > tr:nth-child(even) > td {
-  background: color-mix(in srgb, var(--paper-deep) 22%, var(--card));
+.ant-modal .ant-table-tbody > tr:nth-child(even) > td,
+.data-table .ant-table-tbody > tr:nth-child(even) > td {
+  background: color-mix(in srgb, var(--paper-deep) 60%, var(--card));
 }
 
 .dash-card .ant-table-tbody > tr:hover > td,
-.ant-modal .ant-table-tbody > tr:hover > td {
-  background: color-mix(in srgb, var(--accent) 8%, var(--card)) !important;
+.ant-modal .ant-table-tbody > tr:hover > td,
+.data-table .ant-table-tbody > tr:hover > td {
+  background: color-mix(in srgb, var(--accent) 10%, var(--card)) !important;
 }
 
 .dash-card .ant-table-cell-row-hover {
@@ -591,14 +740,46 @@ html.dark {
 }
 
 .dash-card .ant-table-pagination,
-.ant-modal .ant-table-pagination {
-  margin: 12px 4px 0 !important;
+.ant-modal .ant-table-pagination,
+.data-table .ant-table-pagination {
+  margin: 10px 4px 0 !important;
 }
 
 .dash-card .ant-table-tbody > tr > td.ant-table-selection-column,
 .dash-card .ant-table-thead > tr > th.ant-table-selection-column {
   vertical-align: middle;
 }
+
+/* Cột hành động ghim phải phải có nền đục, nếu không nội dung phía dưới
+   lộ qua khi cuộn ngang. `background-clip: padding-box` giữ đường kẻ trái
+   nhìn thấy. */
+.ant-table-cell-fix-end,
+.ant-table-cell-fix-right,
+.data-table-actions {
+  background: var(--card) !important;
+  background-clip: padding-box;
+}
+
+.ant-table-tbody > tr:hover > td.ant-table-cell-fix-end,
+.ant-table-tbody > tr:hover > td.ant-table-cell-fix-right,
+.data-table-tbody > tr:hover > td.data-table-actions {
+  background: color-mix(in srgb, var(--accent) 10%, var(--card)) !important;
+}
+
+/* Vạch phân cách giữa phần cuộn và cột ghim: một đường 1px, cùng ngôn ngữ
+   với các đường viền còn lại. */
+.ant-table-cell-fix-end::before,
+.ant-table-cell-fix-right::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  background: var(--line-strong);
+  content: "";
+}
+
+/* (sticky placeholder) */
+
 
 /* Kiểu dùng chung cho ô bảng */
 
@@ -977,8 +1158,9 @@ html.dark {
 .modal-post-body {
   margin: 0;
   white-space: pre-wrap;
-  font-size: 15px;
-  line-height: 1.55;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 14.5px;
+  line-height: 1.6;
   color: var(--ink);
 }
 
@@ -1023,8 +1205,9 @@ html.dark {
 .modal-comment-body {
   margin: 0;
   white-space: pre-wrap;
-  font-size: 14px;
-  line-height: 1.6;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.65;
   color: var(--ink-soft);
 }
 
@@ -1036,49 +1219,49 @@ html.dark {
 
 /* Thẻ điều hướng */
 
+/* Tabs: một dãy nút phẳng, trạng thái chọn là gạch chân màu nhấn - không
+   phải một pill nền đặc, vì nền đặc xanh lá ở cấp tab sẽ lấn át toàn trang. */
 .ui-tabs .ant-tabs-nav {
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .ui-tabs .ant-tabs-nav::before {
-  border-bottom-color: transparent;
+  border-bottom: 1px solid var(--line);
 }
 
 .ui-tabs .ant-tabs-ink-bar {
-  display: none;
+  display: block;
+  height: 2px !important;
+  background: var(--accent) !important;
 }
 
 .ui-tabs .ant-tabs-tab {
-  padding: 7px 15px !important;
-  margin: 0 6px 0 0 !important;
+  padding: 6px 2px !important;
+  margin: 0 18px 0 0 !important;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--ink-soft) !important;
-  border-radius: 999px;
-  background: var(--card);
-  border: 1px solid var(--line) !important;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  background: transparent;
+  border: none !important;
+  transition: color 0.12s ease;
 }
 
 .ui-tabs .ant-tabs-tab:hover {
-  color: var(--accent-deep) !important;
-  border-color: var(--accent) !important;
-}
-
-.ui-tabs .ant-tabs-tab-active {
-  background: var(--accent) !important;
-  border-color: var(--accent) !important;
+  color: var(--ink) !important;
 }
 
 .ui-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
-  color: #fff !important;
+  color: var(--accent-deep) !important;
 }
 
 .ui-tabs .ant-tabs-tabpane-active {
-  animation: fade-in-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fade-in-up 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .dash-card .ui-tabs .ant-tabs-nav {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .dash-card .ui-tabs > .ant-tabs-content-holder {
@@ -1276,5 +1459,522 @@ html.dark {
   .queue-live-dot,
   .skel-block {
     animation: none;
+  }
+}
+
+/* ======================================================================
+   TERMINAL: khung nhìn, nhãn trạng thái, vệt quét màn hình
+   ====================================================================== */
+
+/* Lớp quét màn hình rất nhẹ, tắt được bằng nút "Hiệu ứng" trên header
+   (data-effects="off" trên <html>). Chỉ là một lớp phủ 1px lặp lại với độ
+   mờ thấp - không che chữ, không giảm tương phản đáng kể. */
+.app-scanlines::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--ink) 4%, transparent) 0,
+    color-mix(in srgb, var(--ink) 4%, transparent) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: var(--scanline-opacity);
+  mix-blend-mode: overlay;
+}
+
+html[data-effects="off"] .app-scanlines::before {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-scanlines::before {
+    display: none;
+  }
+}
+
+/* Lưới mờ phía sau canvas: đọc ra "bàn điều khiển" mà không gây nhiễu. */
+.page-canvas {
+  background-image:
+    linear-gradient(to right, var(--terminal-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--terminal-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: -1px -1px;
+}
+
+/* Prompt tiêu đề trang: "spider@hub:~/jobs $" */
+.term-prompt {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.term-prompt-path {
+  color: var(--accent-deep);
+}
+
+.term-prompt-user {
+  color: var(--muted);
+}
+
+.term-cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  margin-inline-start: 2px;
+  translate: 0 0.12em;
+  background: var(--accent);
+  animation: term-blink 1.1s steps(1) infinite;
+}
+
+@keyframes term-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term-cursor {
+    animation: none;
+  }
+}
+
+/* Nhãn trạng thái dạng [ OK ] - đơn sắc theo nghĩa, không nền đặc. */
+.term-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 0.25em;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.term-status--ok {
+  color: var(--ok);
+}
+
+.term-status--warn {
+  color: var(--warn);
+}
+
+.term-status--danger {
+  color: var(--danger);
+}
+
+.term-status--info {
+  color: var(--info);
+}
+
+.term-status--idle {
+  color: var(--muted);
+}
+
+/* Khung log kiểu cửa sổ terminal. */
+.term-window {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--paper-deep);
+}
+
+.term-window-bar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-2);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.term-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+/* Mỗi dòng log: số thứ tự + giờ + level + nội dung. Chữ không bao giờ bị
+   cắt mà không có tooltip - dòng dài thì xuống dòng. */
+.term-line {
+  display: grid;
+  grid-template-columns: 6ch 9ch 6ch minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0 var(--gap-2);
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.term-line:hover {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.term-line-index,
+.term-line-clock {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.term-line-level {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.term-line--error .term-line-level,
+.term-line--critical .term-line-level {
+  color: var(--danger);
+}
+
+.term-line--warning .term-line-level {
+  color: var(--warn);
+}
+
+.term-line--info .term-line-level {
+  color: var(--info);
+}
+
+.term-line--debug .term-line-level {
+  color: var(--muted);
+}
+
+.term-line--error {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+.term-line--warning {
+  background: color-mix(in srgb, var(--warn) 7%, transparent);
+}
+
+.term-line-message {
+  min-width: 0;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+/* Thanh trạng thái header: các ô ngăn bằng đường kẻ dọc 1px. */
+.status-bar {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 11.5px;
+}
+
+.status-bar-item {
+  display: inline-flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 10px;
+  border-inline-start: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.status-bar-item:first-child {
+  border-inline-start: none;
+  padding-inline-start: 0;
+}
+
+.status-bar-key {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.status-bar-value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Card tiêu đề kiểu "// QUEUE" */
+.card-comment-title {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.card-comment-title::before {
+  content: "//";
+  color: var(--accent-deep);
+  letter-spacing: 0;
+}
+
+/* Focus nhìn thấy rõ ở mọi nơi, dùng đúng màu nhấn. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.ant-btn:focus-visible,
+.ant-input:focus-visible,
+.ant-select-selector:focus-visible,
+.ant-segmented-item:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+/* Input nằm trong wrapper (Input.Password, prefix): wrapper đã có viền focus
+   riêng, nên bỏ vòng outline của chính thẻ input để không bị hai vòng lồng nhau. */
+.ant-input-affix-wrapper .ant-input:focus-visible,
+.app-shell .ant-input-affix-wrapper input:focus-visible {
+  outline: none !important;
+}
+
+/* Bỏ bóng đổ - chiều sâu thể hiện bằng các bậc nền và đường viền mảnh. */
+.dash-card,
+.inset-panel,
+.ant-modal .ant-modal-content,
+.ant-drawer .ant-drawer-content {
+  box-shadow: none !important;
+}
+
+/* Modal và Drawer: viền mảnh thay cho bóng đổ, để chúng đọc như một cửa sổ
+   terminal mở trên nền tối chứ không phải một tấm thiệp nổi. */
+.ant-modal .ant-modal-content {
+  border: 1px solid var(--line-strong) !important;
+  border-radius: var(--radius-sheet) !important;
+  background: var(--card);
+}
+
+.ant-modal .ant-modal-header {
+  background: var(--paper-deep);
+  border-bottom: 1px solid var(--line);
+}
+
+.ant-modal .ant-modal-footer {
+  background: var(--paper-deep);
+  border-top: 1px solid var(--line);
+}
+
+.ant-modal-mask {
+  background: color-mix(in srgb, #000 72%, transparent);
+  backdrop-filter: none;
+}
+
+.ant-drawer .ant-drawer-content {
+  border-inline-start: 1px solid var(--line-strong);
+  background: var(--card);
+}
+
+.ant-drawer .ant-drawer-header {
+  background: var(--paper-deep);
+}
+
+/* Màu tag lấy thẳng từ token trạng thái chung - một bảng, mỗi màu một
+   nghĩa, không có bảng màu riêng cho tag. */
+.ant-tag.ant-tag-success,
+.ant-tag.ant-tag-green { --tag-c: var(--ok); }
+/* "processing" là trạng thái đang chạy -> dùng đúng màu nhấn, không dùng
+   màu thông tin, để nhãn chạy không lẫn với nhãn thông tin. */
+.ant-tag.ant-tag-processing { --tag-c: var(--accent-deep); }
+.ant-tag.ant-tag-cyan { --tag-c: var(--info); }
+.ant-tag.ant-tag-blue,
+.ant-tag.ant-tag-geekblue { --tag-c: var(--info); }
+.ant-tag.ant-tag-warning,
+.ant-tag.ant-tag-gold,
+.ant-tag.ant-tag-orange,
+.ant-tag.ant-tag-volcano { --tag-c: var(--warn); }
+.ant-tag.ant-tag-error,
+.ant-tag.ant-tag-red,
+.ant-tag.ant-tag-magenta { --tag-c: var(--danger); }
+.ant-tag.ant-tag-default { --tag-c: var(--muted); }
+
+/* ======================================================================
+   CÁC LỚP DÙNG CHUNG CÒN THIẾU ĐỊNH NGHĨA
+   (được dùng trong .tsx nhưng chưa từng có CSS - nay khai báo đúng một
+   lần, ở đây, dựa trên token chung)
+   ====================================================================== */
+
+/* Banner "hệ thống đang khoẻ" của trang Overview: một dòng xanh nhấn, không
+   khung nổi. Trước đây class không tồn tại nên icon và chữ dính vào nhau. */
+.crawl-status-ok {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--ok) 28%, var(--line));
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--ok) 7%, var(--card));
+  padding: 8px 12px;
+  color: var(--ok);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.crawl-status-ok-time {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dòng log lỗi / cảnh báo trong panel log: một vạch trái mảnh, không tô
+   kín nền - cùng ngôn ngữ với .summary-error-row của bảng log. */
+.log-row-error {
+  box-shadow: inset 2px 0 0 var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+.log-row-warning {
+  box-shadow: inset 2px 0 0 var(--warn);
+  background: color-mix(in srgb, var(--warn) 7%, transparent);
+}
+
+/* Bảng đứng ngoài card (`className="data-table"`) vẫn phải có khung, viền
+   và nền như bảng trong card - trước đây selector dựa vào `.ant-table`
+   nên chưa từng khớp (antd gắn class lên `.ant-table-wrapper`). */
+.data-table.ant-table-wrapper,
+.dash-card .ant-table-wrapper,
+.ant-modal .ant-table-wrapper {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+  background: var(--card);
+}
+
+.data-table.ant-table-wrapper .ant-table-tbody > tr > td,
+.data-table.ant-table-wrapper .ant-table-thead > tr > th {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Tabs trên màn hẹp: dãy tab dài hơn viewport thì cuộn ngang trong chính
+   nó, thay vì đẩy cả trang rộng ra hoặc cắt mất tab cuối. */
+.ui-tabs .ant-tabs-nav-wrap {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ui-tabs .ant-tabs-nav-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.ui-tabs .ant-tabs-nav-list {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 767px) {
+  .ui-tabs .ant-tabs-tab {
+    margin-inline-end: 14px !important;
+  }
+
+  .ui-tabs .ant-tabs-tab + .ant-tabs-tab {
+    margin-inline-start: 0 !important;
+  }
+}
+
+/* Nút và chip trên màn hẹp: cho phép xuống dòng, không bao giờ tràn khỏi
+   khung - một hàng chip bị cắt là một bộ lọc không chọn được. */
+@media (max-width: 767px) {
+  .filter-bar {
+    row-gap: 8px;
+  }
+
+  .filter-bar .ant-btn,
+  .filter-bar .ant-select,
+  .filter-bar .ant-input-affix-wrapper,
+  .filter-bar .ant-segmented {
+    max-width: 100%;
+  }
+}
+
+/* Vòng focus: antd tự vẽ outline xanh đậm cho Link/Menu, không đủ tương
+   phản trên nền tối. Ép toàn bộ về màu nhấn để "đang ở đâu" luôn đọc được
+   bằng bàn phím. */
+.app-shell a:focus-visible,
+.app-shell button:focus-visible,
+.app-shell [tabindex]:focus-visible,
+.app-shell input:focus-visible,
+.app-shell .ant-select-selector:focus-visible,
+.app-shell .ant-menu-item:focus-visible,
+.app-shell .ant-menu-item a:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+  border-radius: 3px;
+}
+
+/* antd vẽ outline cho menu item bằng ::after; tắt để chỉ còn vòng focus
+   phía trên. */
+.app-sider .ant-menu-item:focus-visible::after,
+.app-sider .ant-menu-item a:focus-visible::after {
+  display: none !important;
+}
+
+/* Dòng log trên màn hẹp: gộp giờ + level lên một hàng, nội dung xuống hàng
+   dưới full chiều rộng. Xếp 4 cột trên 390px thì nội dung còn ~10 ký tự và
+   xuống dòng liên tục - không đọc được, tệ hơn cả cuộn ngang. */
+@media (max-width: 639px) {
+  .term-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 6px;
+    padding: 4px 2px;
+    align-items: start;
+  }
+
+  .term-line-clock {
+    display: inline;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .term-line-level {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .term-line-message {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-inline-start: 0;
+  }
+
+  .term-line-index {
+    display: none;
   }
 }

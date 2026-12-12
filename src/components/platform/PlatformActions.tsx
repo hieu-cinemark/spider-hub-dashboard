@@ -26,10 +26,13 @@ import { useTranslation } from "@/i18n/LocaleProvider";
 import { PLATFORMS_WITH_TOKEN_REFRESH, QUERY_KEYS } from "@/lib/constants";
 import { platformLabel } from "@/lib/platform";
 
+/*** Đổi số giây còn lại thành chuỗi ngắn kiểu "2h 15m" hoặc "37m". ***/
 function formatTtl(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
   return `${minutes}m`;
 }
 
@@ -50,18 +53,22 @@ export default function PlatformActions({ platform }: { platform: string }) {
   const { data: accounts } = useAccounts();
   const { totpCode } = useAccountMutations();
 
-  // Session restore/import only offers accounts the pool can still use.
+  // Khôi phục/nạp phiên chỉ cho chọn tài khoản mà pool còn dùng được.
   const platformAccounts = (accounts ?? []).filter((a) => a.platform === platform && a.enabled);
   const [importAccountId, setImportAccountId] = useState<number | undefined>(undefined);
   const [cookiesText, setCookiesText] = useState("");
-  // The refresh stream reports the platform's last run, not which account it was for - remember that here so
-  // switching the account picker doesn't keep showing another account's "refresh failed". "any" = the result was
-  // already there when the page loaded (account unknown): shown until the picker is changed.
+  // Stream refresh chỉ báo lần chạy cuối của nền tảng, không nói là của tài
+  // khoản nào - nên nhớ ở đây để đổi tài khoản không còn hiện "refresh failed"
+  // của tài khoản khác. "any" = kết quả đã có từ lúc mở trang (chưa biết tài
+  // khoản): giữ hiện cho tới khi người dùng đổi ô chọn.
   const [resultFor, setResultFor] = useState<number | "any">("any");
-  const selectAccount = (id: number | undefined) => {
-    if (resultFor === "any") setResultFor(importAccountId ?? -1);
+  /*** Đổi tài khoản đang chọn; kết quả cũ của tài khoản khác thì bỏ đi. ***/
+  function selectAccount(id: number | undefined) {
+    if (resultFor === "any") {
+      setResultFor(importAccountId ?? -1);
+    }
     setImportAccountId(id);
-  };
+  }
 
   /*** Giữ tài khoản đang chọn nếu còn dùng được, nếu thiếu thì chọn tài khoản cần khôi phục hoặc tài khoản đầu tiên. ***/
   if (!platformAccounts.some((account) => account.id === importAccountId)) {
@@ -78,7 +85,9 @@ export default function PlatformActions({ platform }: { platform: string }) {
   // After a refresh finishes, re-check token + accounts (TikTok identity
   // lands in platform_accounts, not Redis session_cache).
   useEffect(() => {
-    if (stream.status !== "success" && stream.status !== "failed") return;
+    if (stream.status !== "success" && stream.status !== "failed") {
+      return;
+    }
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tokenStatus(platform) });
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.settingsAccounts });
   }, [stream.status, platform, queryClient]);
@@ -90,34 +99,52 @@ export default function PlatformActions({ platform }: { platform: string }) {
   const accountLabel = tokenStatus?.account
     ? t("accountLabel", { account: tokenStatus.account })
     : undefined;
-  // While a refresh runs, name the account THAT job is for (job status), not the platform's current active-session
-  // pointer - those differ when restoring another account, and the old label read like "it kept the old session".
+  // Khi đang refresh, hiện tên tài khoản mà JOB đó nhắm tới (theo job status),
+  // không phải phiên đang hoạt động của nền tảng - hai thứ này khác nhau khi
+  // khôi phục một tài khoản khác, và nhãn cũ đọc như "vẫn giữ phiên cũ".
   const refreshingAccount = (canCancelRefresh && jobStatus?.account) || tokenStatus?.account;
   const refreshingLabel = refreshingAccount ? t("accountLabel", { account: refreshingAccount }) : undefined;
-  const validAccount =
-    tokenStatus?.account != null
-      ? `${t("accountLabel", { account: tokenStatus.account })}${
-          !isTiktok && tokenStatus.expires_in_seconds != null
-            ? t("expiresIn", { ttl: formatTtl(tokenStatus.expires_in_seconds) })
-            : ""
-        }`
-      : undefined;
-  // A failed refresh only matters while the session is actually broken: once the token is valid again (e.g. the
-  // consumer re-bootstrapped with another account), keep the old failure as a footnote instead of the headline.
+  /**
+   * Nhãn "phiên của tài khoản X, còn hạn Y": với TikTok không có mốc hết hạn
+   * (phiên dựa trên cookie) nên chỉ hiện tên tài khoản.
+   */
+  function validAccountLabel(): string | undefined {
+    if (tokenStatus?.account == null) {
+      return undefined;
+    }
+    const account = t("accountLabel", { account: tokenStatus.account });
+    if (isTiktok || tokenStatus.expires_in_seconds == null) {
+      return account;
+    }
+    return `${account}${t("expiresIn", { ttl: formatTtl(tokenStatus.expires_in_seconds) })}`;
+  }
+
+  const validAccount = validAccountLabel();
+  // Lần refresh lỗi chỉ đáng làm tiêu đề khi phiên thật sự hỏng: khi token đã
+  // hợp lệ trở lại (vd consumer tự khởi tạo lại bằng tài khoản khác) thì giữ
+  // lỗi cũ ở dòng phụ.
   const failedAt = stream.finishedAt
     ? ` (${new Date(stream.finishedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`
     : "";
-  const validDescription =
-    runStatus === "failed" ? (
+  /**
+   * Mô tả của ô phiên hợp lệ: kèm ghi chú lần refresh lỗi trước đó nếu có,
+   * để lỗi cũ vẫn đọc được ở dòng phụ.
+   */
+  function validDescription(): ReactNode {
+    if (runStatus !== "failed") {
+      return validAccount;
+    }
+    return (
       <span>
         {validAccount}
-        <span className="mt-1 block text-xs opacity-70">{t("lastRefreshFailedNote", { at: failedAt })}</span>
+        <span className="mt-1 block text-[11.5px] text-[var(--muted)]">
+          {t("lastRefreshFailedNote", { at: failedAt })}
+        </span>
       </span>
-    ) : (
-      validAccount
     );
+  }
 
-  // One status only — never show "refreshed" beside "needs new token".
+  // Chỉ một trạng thái — không bao giờ hiện "đã refresh" cạnh "cần token mới".
   let statusNode: ReactNode = null;
   if (tokenLoading && !tokenStatus) {
     statusNode = <div className="skel-block h-12 w-full rounded-xl" />;
@@ -128,7 +155,7 @@ export default function PlatformActions({ platform }: { platform: string }) {
         showIcon
         icon={<LoadingOutlined spin />}
         className="!mb-0"
-        message={t("refreshingEllipsis")}
+        title={t("refreshingEllipsis")}
         description={refreshingLabel}
         action={
           canCancelRefresh ? (
@@ -146,7 +173,7 @@ export default function PlatformActions({ platform }: { platform: string }) {
         showIcon
         icon={<CloseCircleOutlined />}
         className="crawl-alert-error !mb-0"
-        message={t("refreshFailed")}
+        title={t("refreshFailed")}
         description={t("sessionRefreshFailedHint")}
       />
     );
@@ -157,7 +184,7 @@ export default function PlatformActions({ platform }: { platform: string }) {
         showIcon
         icon={<WarningOutlined />}
         className="crawl-alert-warning !mb-0"
-        message={t("sessionRefreshStillInvalid", { platform: platformLabel(platform) })}
+        title={t("sessionRefreshStillInvalid", { platform: platformLabel(platform) })}
         description={
           accountLabel ? (
             <span>
@@ -176,7 +203,7 @@ export default function PlatformActions({ platform }: { platform: string }) {
         type="error"
         showIcon
         className="crawl-alert-error !mb-0"
-        message={t(isTiktok ? "sessionExpiredTikTok" : "sessionExpired", { platform: platformLabel(platform) })}
+        title={t(isTiktok ? "sessionExpiredTikTok" : "sessionExpired", { platform: platformLabel(platform) })}
         description={accountLabel}
       />
     );
@@ -187,9 +214,43 @@ export default function PlatformActions({ platform }: { platform: string }) {
         showIcon
         icon={<CheckCircleOutlined />}
         className="!mb-0"
-        message={t(isTiktok ? "sessionValidTikTok" : "sessionValid", { platform: platformLabel(platform) })}
-        description={validDescription}
+        title={t(isTiktok ? "sessionValidTikTok" : "sessionValid", { platform: platformLabel(platform) })}
+        description={validDescription()}
       />
+    );
+  }
+
+  /*** Khôi phục phiên đã lưu cho tài khoản đang chọn. ***/
+  function restoreSelectedSession() {
+    if (importAccountId === undefined) {
+      return;
+    }
+    setResultFor(importAccountId);
+    restoreSession.mutate(importAccountId);
+  }
+
+  /*** Xin mã 2FA hiện tại của tài khoản đang chọn. ***/
+  function requestTotpCode() {
+    if (importAccountId === undefined) {
+      return;
+    }
+    totpCode.mutate(importAccountId, {
+      onError: () => message.error(t("toastTotpCodeFailed")),
+    });
+  }
+
+  /*** Nạp cookie người dùng vừa dán cho tài khoản đang chọn. ***/
+  function importTypedCookies() {
+    if (importAccountId === undefined) {
+      return;
+    }
+    setResultFor(importAccountId);
+    importCookies.mutate(
+      {
+        accountId: importAccountId,
+        cookies: cookiesText.trim(),
+      },
+      { onSuccess: () => setCookiesText("") },
     );
   }
 
@@ -243,11 +304,7 @@ export default function PlatformActions({ platform }: { platform: string }) {
                   icon={<ReloadOutlined />}
                   disabled={importAccountId === undefined || isRefreshing}
                   loading={restoreSession.isPending}
-                  onClick={() => {
-                    if (importAccountId === undefined) return;
-                    setResultFor(importAccountId);
-                    restoreSession.mutate(importAccountId);
-                  }}
+                  onClick={restoreSelectedSession}
                 >
                   {t("restoreSavedSessionAction")}
                 </Button>
@@ -268,12 +325,7 @@ export default function PlatformActions({ platform }: { platform: string }) {
                       icon={<KeyOutlined />}
                       disabled={importAccountId === undefined}
                       loading={totpCode.isPending}
-                      onClick={() =>
-                        importAccountId !== undefined &&
-                        totpCode.mutate(importAccountId, {
-                          onError: () => message.error(t("toastTotpCodeFailed")),
-                        })
-                      }
+                      onClick={requestTotpCode}
                     >
                       {t("get2faCodeAction")}
                     </Button>
@@ -295,13 +347,7 @@ export default function PlatformActions({ platform }: { platform: string }) {
                   icon={<ImportOutlined />}
                   disabled={importAccountId === undefined || !cookiesText.trim() || isRefreshing}
                   loading={importCookies.isPending}
-                  onClick={() => {
-                    setResultFor(importAccountId as number);
-                    importCookies.mutate(
-                      { accountId: importAccountId as number, cookies: cookiesText.trim() },
-                      { onSuccess: () => setCookiesText("") },
-                    );
-                  }}
+                  onClick={importTypedCookies}
                 >
                   {t("importCookiesAction")}
                 </Button>

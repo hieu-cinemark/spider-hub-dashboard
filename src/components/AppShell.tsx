@@ -9,39 +9,47 @@ import {
   MenuOutlined,
   MenuUnfoldOutlined,
   PlaySquareOutlined,
+  SearchOutlined,
   SettingOutlined,
   ThunderboltOutlined,
   UnorderedListOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Badge, Button, Dropdown, Layout, Menu, Tag } from "antd";
+import { Badge, Button, Dropdown, Layout, Menu, Tooltip } from "antd";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import CommandPalette from "@/components/CommandPalette";
 import Logo from "@/components/Logo";
-import LocaleSwitcher from "@/components/LocaleSwitcher";
 import AlertsBell from "@/components/AlertsBell";
+import LocaleSwitcher from "@/components/LocaleSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useCrawlHealth } from "@/hooks/useCrawlHealth";
-import { useJobsSnapshot, type JobsPollMode } from "@/hooks/useJobs";
+import { useKafkaLag, useJobsSnapshot, type JobsPollMode } from "@/hooks/useJobs";
 import { prefetchSettings } from "@/hooks/useSettings";
 import { useRefreshStatsOnJobFinish } from "@/hooks/useStats";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import type { TranslationKey } from "@/i18n/translations";
 import { logout } from "@/lib/auth";
+import { useColorTheme } from "@/theme/ThemeProvider";
 
 const { Header, Sider, Content } = Layout;
 
 /**
- * Desktop sidebar width. The collapsed width is the icon rail.
- *
- * Both numbers live here and nowhere else - the sider itself and the
- * content offset that clears it are driven from this one place (the CSS
- * mirrors it in globals.css under `.app-content-offset`).
+ * Ngưỡng backlog Kafka (số tin chưa xử lý) mà từ đó một hàng đợi bị coi là
+ * "không thoát được" thay vì một đợt bình thường. Khớp với ngưỡng cảnh báo
+ * trên card Kafka ở trang Overview.
  */
-const SIDER_WIDTH = 232;
-const SIDER_COLLAPSED_WIDTH = 64;
+const KAFKA_LAG_WARN = 1_000;
+
+/**
+ * Độ rộng thanh bên. Số này sống ở đây và trong globals.css
+ * (`.app-content-offset`); hai bên phải cùng một giá trị, nếu không vùng
+ * nội dung sẽ chồng lên thanh bên.
+ */
+const SIDER_WIDTH = 208;
+const SIDER_COLLAPSED_WIDTH = 56;
 
 const COLLAPSE_STORAGE_KEY = "spider-hub-dashboard.sidebar-collapsed";
 /** Same-tab notification that the collapse preference changed. */
@@ -90,67 +98,120 @@ const NAV_ITEMS: NavItem[] = [
   { key: "/settings", labelKey: "navSettings", descKey: "settingsPageDesc", icon: <SettingOutlined />, section: "system" },
 ];
 
+/*** Đổi pathname hiện tại thành key của mục nav tương ứng. ***/
 function pathToKey(pathname: string): string {
   const match = NAV_ITEMS.find((item) => item.key !== "/" && pathname.startsWith(item.key));
   return match?.key ?? "/";
 }
 
 /**
- * Compact health/queue indicators for the top bar.
- *
- * Deliberately small: a dot and a number, not a colored notification block.
- * The full detail belongs on the Overview page and in the Logs tab.
+ * Một ô trong thanh trạng thái header: nhãn nhỏ viết hoa + giá trị mono.
+ * Mỗi ô ngăn nhau bằng một đường kẻ dọc 1px, giống status bar của một
+ * bàn điều khiển thật.
  */
-function StatusChips({
+function StatusBarItem({
+  label,
+  value,
+  tone,
+  onClick,
+  title,
+}: {
+  label: string;
+  value: ReactNode;
+  tone?: "ok" | "warn" | "danger" | "info" | "idle";
+  onClick?: () => void;
+  title?: string;
+}) {
+  const color =
+    tone === "ok"
+      ? "var(--ok)"
+      : tone === "warn"
+        ? "var(--warn)"
+        : tone === "danger"
+          ? "var(--danger)"
+          : tone === "info"
+            ? "var(--info)"
+            : "var(--ink)";
+
+  const content = (
+    <>
+      <span className="status-bar-key">{label}</span>
+      <span className="status-bar-value" style={{ color }}>
+        {value}
+      </span>
+    </>
+  );
+
+  if (!onClick) {
+    return (
+      <span className="status-bar-item" title={title}>
+        {content}
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className="status-bar-item cursor-pointer rounded-sm bg-transparent text-left hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]"
+    >
+      {content}
+    </button>
+  );
+}
+
+/**
+ * Thanh trạng thái của header: Kafka lag, số job đang chạy, số cảnh báo.
+ *
+ * Đây là phần "đọc nhanh" của bàn điều khiển: ba con số quyết định có cần
+ * mở trang Logs / Queue hay không. Mỗi ô bấm được để nhảy thẳng tới nơi
+ * xem chi tiết.
+ */
+function StatusBar({
+  kafkaLag,
+  runningCount,
   errorCount,
   warningCount,
-  liveCount,
-  runningLabel,
 }: {
+  kafkaLag: number;
+  runningCount: number;
   errorCount: number;
   warningCount: number;
-  liveCount: number;
-  runningLabel: string;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
 
+  const lagTone = kafkaLag >= KAFKA_LAG_WARN ? "danger" : kafkaLag > 0 ? "warn" : "ok";
+  const jobTone = runningCount > 0 ? "ok" : "idle";
+  const alertCount = errorCount + warningCount;
+  const alertTone = errorCount > 0 ? "danger" : warningCount > 0 ? "warn" : "ok";
+
   return (
-    <>
-      {errorCount > 0 ? (
-        <Tag
-          color="error"
-          className="status-chip !mr-0 shrink-0 cursor-pointer"
-          onClick={() => router.push("/logs?log=spider-hub&level=error")}
-        >
-          {t("crawlIssueErrors", { n: errorCount })}
-        </Tag>
-      ) : null}
-      {errorCount === 0 && warningCount > 0 ? (
-        <Tag
-          color="warning"
-          className="status-chip !mr-0 shrink-0 cursor-pointer"
-          onClick={() => router.push("/logs?log=spider-hub")}
-        >
-          {t("crawlIssueWarnings", { n: warningCount })}
-        </Tag>
-      ) : null}
-      {liveCount > 0 ? (
-        <button type="button" className="queue-live-chip shrink-0" onClick={() => router.push("/jobs")}>
-          <span className="queue-live-dot" aria-hidden />
-          <span className="queue-live-count">{liveCount}</span>
-          <span className="queue-live-status">{t("crawlQueueLive")}</span>
-          {runningLabel ? (
-            <>
-              <span className="queue-live-sep" aria-hidden />
-              <span className="queue-live-job" title={runningLabel}>
-                {runningLabel}
-              </span>
-            </>
-          ) : null}
-        </button>
-      ) : null}
-    </>
+    <div className="status-bar" aria-label={t("termStatusLabel")} role="group">
+      <StatusBarItem
+        label={t("termKafkaLag")}
+        tone={lagTone}
+        value={kafkaLag.toLocaleString()}
+        onClick={() => router.push("/jobs")}
+        title={t("kafkaLagTitle")}
+      />
+      <StatusBarItem
+        label={t("termRunningJobs")}
+        tone={jobTone}
+        value={runningCount}
+        onClick={() => router.push("/jobs")}
+        title={t("crawlQueueTitle")}
+      />
+      <StatusBarItem
+        label={t("termWarnings")}
+        tone={alertTone}
+        value={alertCount > 0 ? alertCount : t("termAllClear")}
+        onClick={() => router.push(errorCount > 0 ? "/logs?log=spider-hub&level=error" : "/logs")}
+        title={t("alertsTitle")}
+      />
+    </div>
   );
 }
 
@@ -159,11 +220,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const selected = pathToKey(pathname);
 
+  // Trang vận hành poll nhanh; các trang dữ liệu poll chậm để không đánh
+  // thức API mỗi 12 giây khi người dùng đang đọc bài viết.
   const jobsMode: JobsPollMode = selected === "/" || selected === "/jobs" ? "live" : "slow";
   const { data: jobs } = useJobsSnapshot(jobsMode);
+  const { data: kafkaRows } = useKafkaLag();
   const { health } = useCrawlHealth(true);
 
-  const liveCount = (jobs?.running.length ?? 0) + (jobs?.queued.length ?? 0);
+  const runningCount = jobs?.running.length ?? 0;
+  const queuedCount = jobs?.queued.length ?? 0;
+  const kafkaLag = (kafkaRows ?? []).reduce((sum, row) => sum + (row.error ? 0 : (row.lag ?? 0)), 0);
+
   const queryClient = useQueryClient();
   const latestFinished = jobs?.history[0];
   useRefreshStatsOnJobFinish(
@@ -204,8 +271,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
     setMobileOpen(false);
   }
 
-  const activeNavItem = NAV_ITEMS.find((item) => item.key === selected) ?? NAV_ITEMS[0];
-
   const menuItems = useMemo(() => {
     const sections: { id: NavItem["section"]; labelKey: TranslationKey }[] = [
       { id: "ops", labelKey: "navSectionOps" },
@@ -219,7 +284,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {
           type: "group" as const,
           key: `section-${section.id}`,
-          label: <span className="nav-section-label !px-0 !pt-2 !pb-0">{t(section.labelKey)}</span>,
+          label: <span className="nav-section-label block">{t(section.labelKey)}</span>,
           children: rows.map((item) => {
             const href =
               item.key === "/logs" && health.errorCount > 0
@@ -236,8 +301,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   <span className="truncate-1">{t(item.labelKey)}</span>
                   {item.key === "/logs" && health.errorCount > 0 ? (
                     <Badge size="small" count={health.errorCount} overflowCount={99} />
-                  ) : item.key === "/jobs" && liveCount > 0 ? (
-                    <Badge size="small" count={liveCount} overflowCount={99} />
+                  ) : item.key === "/jobs" && runningCount + queuedCount > 0 ? (
+                    <Badge size="small" count={runningCount + queuedCount} overflowCount={99} />
                   ) : null}
                 </Link>
               ),
@@ -246,21 +311,24 @@ export default function AppShell({ children }: { children: ReactNode }) {
         },
       ];
     });
-  }, [t, health.errorCount, liveCount]);
+  }, [t, health.errorCount, runningCount, queuedCount]);
 
+  /** Dựng toàn bộ thanh bên; dùng cho cả rail desktop và drawer mobile. */
   function renderNav(collapsedRail: boolean) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <div
-          className={`flex shrink-0 items-center gap-2.5 border-b border-[var(--line)] px-4 py-4 ${
+          className={`flex shrink-0 items-center gap-2.5 border-b border-[var(--line)] px-3 py-3 ${
             collapsedRail ? "justify-center px-0" : ""
           }`}
         >
-          <Logo size={30} />
+          <Logo size={26} />
           {!collapsedRail ? (
             <div className="min-w-0 leading-tight">
-              <div className="truncate text-[13.5px] font-semibold tracking-tight text-[var(--ink)]">Spider Hub</div>
-              <div className="truncate text-[10px] font-semibold tracking-[0.12em] text-[var(--muted)] uppercase">
+              <div className="truncate text-[13px] font-semibold tracking-tight text-[var(--ink)]">
+                Spider Hub
+              </div>
+              <div className="truncate font-mono text-[9.5px] font-semibold tracking-[0.14em] text-[var(--muted)] uppercase">
                 {t("appTagline")}
               </div>
             </div>
@@ -268,7 +336,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <Menu
-          theme="light"
           mode="inline"
           inlineCollapsed={collapsedRail}
           selectedKeys={[selected]}
@@ -276,7 +343,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           items={menuItems}
         />
 
-        <div className="shrink-0 border-t border-[var(--line)] px-3 py-3">
+        <div className="shrink-0 border-t border-[var(--line)] px-2 py-2">
           <Button
             type="text"
             size="small"
@@ -295,9 +362,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <Layout hasSider className="app-shell min-h-screen">
-      {/* The desktop rail. Below 1024px it is hidden by CSS and the header's
-          menu button opens the drawer version instead - so the layout never
-          depends on a JS-measured breakpoint (no hydration flash). */}
+      {/* Rail desktop. Dưới 1024px nó bị CSS ẩn và thay bằng drawer trong
+          header - bố cục không phụ thuộc vào breakpoint đo bằng JS. */}
       <Sider
         width={SIDER_WIDTH}
         collapsedWidth={SIDER_COLLAPSED_WIDTH}
@@ -311,9 +377,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
       {/* Mobile navigation drawer. */}
       {mobileOpen ? (
         <>
-          <div className="fixed inset-0 z-40 bg-[#0b0f14]/70 lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />
           <div
-            className="fixed inset-y-0 left-0 z-50 w-[264px] border-r border-[var(--line)] bg-[var(--sider)] lg:hidden"
+            className="fixed inset-0 z-40 bg-black/70 lg:hidden"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden
+          />
+          <div
+            className="fixed inset-y-0 left-0 z-50 w-[248px] border-r border-[var(--line)] bg-[var(--sider)] lg:hidden"
             role="dialog"
             aria-modal="true"
             aria-label={t("openNavigation")}
@@ -323,79 +393,114 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </>
       ) : null}
 
-      <Layout
-        className={`app-content-offset ${collapsed ? "app-content-offset--collapsed" : ""}`}
-        style={{ minWidth: 0 }}
-      >
-        <Header className="app-header sticky top-0 z-20 !px-3 sm:!px-6">
-          <div className="flex min-w-0 flex-col">
-            <div className="flex min-w-0 items-center gap-2">
-              {/* Page identity. The in-page heading repeats the title for
-                  accessibility, but the header is what stays visible while
-                  scrolling a long page. */}
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <Button
-                  type="text"
-                  icon={<MenuOutlined />}
-                  onClick={() => setMobileOpen(true)}
-                  className="!-ml-2 shrink-0 lg:!hidden"
-                  aria-label={t("openNavigation")}
-                />
-                <h1 className="m-0 min-w-0 truncate text-[15px] font-semibold tracking-tight text-[var(--ink)]">
-                  {t(activeNavItem.labelKey)}
-                </h1>
-              </div>
+      <Layout className={`app-content-offset ${collapsed ? "app-content-offset--collapsed" : ""}`} style={{ minWidth: 0 }}>
+        <Header className="app-header sticky top-0 z-20 !px-3 sm:!px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              type="text"
+              size="small"
+              icon={<MenuOutlined />}
+              onClick={() => setMobileOpen(true)}
+              className="!-ml-1 shrink-0 lg:!hidden"
+              aria-label={t("openNavigation")}
+            />
 
-              {/* Status indicators. On mobile they move to their own
-                  scrollable row so nothing is pushed off-screen. */}
-              <div className="hidden min-w-0 shrink-0 items-center gap-2 lg:flex">
-                <StatusChips
-                  errorCount={health.errorCount}
-                  warningCount={health.warningCount}
-                  liveCount={liveCount}
-                  runningLabel={runningLabel}
-                />
-              </div>
+            {/* Nhãn trang: tiêu đề prompt trong trang đã đủ nghĩa; header chỉ
+                giữ một nhãn ngắn để tiết kiệm chiều cao. */}
+            <span className="hidden shrink-0 font-mono text-[11px] font-semibold tracking-[0.1em] text-[var(--muted)] uppercase xl:inline">
+              {t(NAV_ITEMS.find((item) => item.key === selected)?.labelKey ?? "navOverview")}
+            </span>
 
-              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                <AlertsBell />
-                <ThemeToggle />
-                <LocaleSwitcher variant="light" />
-                <Dropdown
-                  trigger={["click"]}
-                  menu={{
-                    items: [
-                      {
-                        key: "logout",
-                        icon: <LogoutOutlined />,
-                        label: t("navLogout"),
-                        onClick: () => logout(),
-                      },
-                    ],
-                  }}
-                >
-                  <Button type="text" shape="circle" icon={<UserOutlined />} aria-label={t("navLogout")} />
-                </Dropdown>
-              </div>
-            </div>
-
-            <div className="status-scroll mt-1.5 flex min-w-0 items-center gap-2 overflow-x-auto pb-1 lg:hidden">
-              <StatusChips
+            {/* Thanh trạng thái: chỉ hiện từ lg trở lên, vì dưới đó nó cần
+                cả một dòng riêng và header sẽ cao gấp đôi. */}
+            <div className="hidden min-w-0 flex-1 lg:block">
+              <StatusBar
+                kafkaLag={kafkaLag}
+                runningCount={runningCount}
                 errorCount={health.errorCount}
                 warningCount={health.warningCount}
-                liveCount={liveCount}
-                runningLabel={runningLabel}
               />
             </div>
+
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              <EffectsToggle />
+              <Tooltip title={`${t("termCommandPalette")} · ${t("termCommandShortcut")}`}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<SearchOutlined />}
+                  onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))}
+                  aria-label={t("termCommandPalette")}
+                />
+              </Tooltip>
+              <AlertsBell />
+              <ThemeToggle />
+              <LocaleSwitcher variant="light" />
+              <Dropdown
+                trigger={["click"]}
+                menu={{
+                  items: [
+                    {
+                      key: "logout",
+                      icon: <LogoutOutlined />,
+                      label: t("navLogout"),
+                      onClick: () => logout(),
+                    },
+                  ],
+                }}
+              >
+                <Button type="text" size="small" icon={<UserOutlined />} aria-label={t("navLogout")} />
+              </Dropdown>
+            </div>
+          </div>
+
+          {/* Dưới lg, thanh trạng thái xuống dòng riêng và cuộn ngang. */}
+          <div className="status-scroll mt-1.5 flex min-w-0 items-center overflow-x-auto lg:hidden">
+            <StatusBar
+              kafkaLag={kafkaLag}
+              runningCount={runningCount}
+              errorCount={health.errorCount}
+              warningCount={health.warningCount}
+            />
+            {runningLabel ? (
+              <span className="ml-2 shrink-0 truncate text-[11px] text-[var(--muted)]">{runningLabel}</span>
+            ) : null}
           </div>
         </Header>
 
-        <Content className="page-canvas p-3 sm:p-4 lg:p-6">
-          <div key={pathname} className="app-content mx-auto flex max-w-[1680px] flex-col animate-fade-in-up">
+        <Content className="page-canvas p-3 sm:p-4 lg:p-5">
+          <div key={pathname} className="app-content mx-auto flex max-w-[1680px] flex-col gap-4">
             {children}
           </div>
         </Content>
       </Layout>
+
+      <CommandPalette />
     </Layout>
+  );
+}
+
+/**
+ * Nút bật/tắt hiệu ứng nền. Đặt trên header vì đây là lựa chọn về trải
+ * nghiệm (như theme), không phải một cài đặt nghiệp vụ trong trang Settings.
+ */
+function EffectsToggle() {
+  const { t } = useTranslation();
+  const { effects, toggleEffects } = useColorTheme();
+  const isOn = effects === "on";
+
+  return (
+    <Tooltip title={isOn ? t("termEffectsOn") : t("termEffectsOff")}>
+      <Button
+        type="text"
+        size="small"
+        onClick={toggleEffects}
+        aria-label={t("termToggleEffects")}
+        aria-pressed={isOn}
+        className={isOn ? "!text-[var(--accent-deep)]" : "!text-[var(--muted)]"}
+      >
+        {isOn ? "▦" : "▢"}
+      </Button>
+    </Tooltip>
   );
 }

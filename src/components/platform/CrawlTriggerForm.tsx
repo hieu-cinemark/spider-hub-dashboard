@@ -16,6 +16,10 @@ const { RangePicker } = DatePicker;
 
 type DateRange = [Dayjs | null, Dayjs | null] | null;
 
+/**
+ * Form chạy một lượt cào cho một nền tảng: chọn từ khoá, khoảng ngày (chỉ
+ * Facebook), số trang tối đa; kèm nút dừng khi có job đang chạy.
+ */
 export default function CrawlTriggerForm({ platform }: { platform: string }) {
   const { t } = useTranslation();
   const { data: keywords, isLoading: keywordsLoading } = useKeywords(platform);
@@ -63,6 +67,7 @@ export default function CrawlTriggerForm({ platform }: { platform: string }) {
       }));
   }, [crawlableKeywords]);
 
+  /*** Gửi yêu cầu cào với từ khoá, khoảng ngày và giới hạn trang đã chọn. ***/
   function handleRun() {
     const [start, end] = supportsDateRange ? (range ?? [null, null]) : [null, null];
     const queued = keywordId
@@ -84,6 +89,7 @@ export default function CrawlTriggerForm({ platform }: { platform: string }) {
     );
   }
 
+  /*** Tạo từ khoá mới cho phim rồi chọn luôn từ khoá đó. ***/
   function handleAddKeyword({ movieId, keyword }: AddKeywordFormValues) {
     createKeyword.mutate(
       { movieId, keyword: keyword.trim() },
@@ -102,7 +108,7 @@ export default function CrawlTriggerForm({ platform }: { platform: string }) {
         <Alert
           type="info"
           showIcon
-          message={t("jobRunningFor", { keyword: jobStatus?.keyword ?? "" })}
+          title={t("jobRunningFor", { keyword: jobStatus?.keyword ?? "" })}
           action={
             <Button danger size="small" icon={<StopOutlined />} onClick={() => stopCrawl.mutate()}>
               {t("stopQueue")}

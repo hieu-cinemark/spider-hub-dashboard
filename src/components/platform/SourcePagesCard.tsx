@@ -1,38 +1,48 @@
 "use client";
 
 import { DeleteOutlined, GlobalOutlined, PlayCircleOutlined, PlusOutlined } from "@ant-design/icons";
-import { App, Button, Input, Popconfirm, Select, Switch, Table, Tag, Tooltip, Typography } from "antd";
+import { App, Button, Input, Select, Switch, Tag, Tooltip, Typography } from "antd";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
-import MobileTable, { type ResponsiveColumnType } from "@/components/MobileTable";
+import Hint from "@/components/Hint";
+import { type ResponsiveColumnType } from "@/components/MobileTable";
+import TableActions, { type TableAction } from "@/components/TableActions";
+import DataTable from "@/components/ui/DataTable";
+import EmptyState, { ErrorState } from "@/components/ui/EmptyState";
 import { useMovies } from "@/hooks/useMovies";
-import { useIsMobile } from "@/hooks/useMediaQuery";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { api } from "@/lib/api";
 import type { SourcePage, SourcePageSuggestion } from "@/lib/types";
-import Hint from "@/components/Hint";
 
 const SOURCES_KEY = ["facebook", "source-pages"];
 const SUGGESTIONS_KEY = ["facebook", "source-page-suggestions"];
 
-/** Cào theo nguồn (cinemark-api app/services/source_pages.py): bảng tin các Page Facebook. Trang của một phim -> mọi
- * bài là về phim đó; trang chung (CGV, trang review) -> hệ thống tự tìm phim theo nội dung bài. */
+/**
+ * Cào theo nguồn (cinemark-api app/services/source_pages.py): bảng tin các
+ * Page Facebook. Trang của một phim -> mọi bài là về phim đó; trang chung
+ * (CGV, trang review) -> hệ thống tự tìm phim theo nội dung bài.
+ */
 export default function SourcePagesCard() {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const { data: movies } = useMovies();
   const sources = useQuery({ queryKey: SOURCES_KEY, queryFn: api.sourcePages });
-  const suggestions = useQuery({ queryKey: SUGGESTIONS_KEY, queryFn: api.sourcePageSuggestions, staleTime: 10 * 60_000 });
+  const suggestions = useQuery({
+    queryKey: SUGGESTIONS_KEY,
+    queryFn: api.sourcePageSuggestions,
+    staleTime: 10 * 60_000,
+  });
   const [url, setUrl] = useState("");
   const [movieId, setMovieId] = useState<string | null>(null);
 
-  const refresh = () => {
+  /*** Nạp lại cả danh sách trang nguồn và gợi ý sau mỗi thay đổi. ***/
+  function refresh() {
     void queryClient.invalidateQueries({ queryKey: SOURCES_KEY });
     void queryClient.invalidateQueries({ queryKey: SUGGESTIONS_KEY });
-  };
+  }
+
   const onError = (err: Error) => message.error(err.message);
   const add = useMutation({
     mutationFn: (input: { url: string; movieId: string | null; name?: string | null }) =>
@@ -49,10 +59,20 @@ export default function SourcePagesCard() {
     onSuccess: refresh,
     onError,
   });
-  const remove = useMutation({ mutationFn: (row: SourcePage) => api.deleteSourcePage(row.id), onSuccess: refresh, onError });
+  const remove = useMutation({
+    mutationFn: (row: SourcePage) => api.deleteSourcePage(row.id),
+    onSuccess: refresh,
+    onError,
+  });
   const run = useMutation({
     mutationFn: (row: SourcePage) => api.runSourcePage(row.id),
-    onSuccess: (res) => (res.published ? message.success(t("sourcePagesQueued")) : message.error(t("sourcePagesQueueFailed"))),
+    onSuccess: (res) => {
+      if (res.published) {
+        message.success(t("sourcePagesQueued"));
+        return;
+      }
+      message.error(t("sourcePagesQueueFailed"));
+    },
     onError,
   });
 
@@ -60,56 +80,125 @@ export default function SourcePagesCard() {
     { value: "", label: t("sourcePagesShared") },
     ...(movies ?? []).map((movie) => ({ value: movie.id, label: movie.title })),
   ];
-  const kindTag = (movieTitle: string | null) =>
-    movieTitle ? <Tag color="blue">{movieTitle}</Tag> : <Tag color="purple">{t("sourcePagesShared")}</Tag>;
+
+  /** Nhãn phim của một trang nguồn: trang riêng của một phim, hay trang chung. */
+  function kindTag(movieTitle: string | null) {
+    if (movieTitle) {
+      return (
+        <Tag color="blue" title={movieTitle}>
+          {movieTitle}
+        </Tag>
+      );
+    }
+    return <Tag color="purple">{t("sourcePagesShared")}</Tag>;
+  }
+
+  /** Nút "Cào ngay" của một trang nguồn, có trạng thái loading riêng. **/
+  function runAction(row: SourcePage): TableAction {
+    return {
+      key: "run",
+      label: t("sourcePagesRun"),
+      icon: <PlayCircleOutlined />,
+      onClick: () => run.mutate(row),
+      disabled: run.isPending && run.variables?.id === row.id,
+    };
+  }
+
+  /** Nút xoá trang nguồn, luôn hỏi lại trước khi xoá. **/
+  function deleteAction(row: SourcePage): TableAction {
+    return {
+      key: "delete",
+      label: t("remove"),
+      icon: <DeleteOutlined />,
+      danger: true,
+      confirm: {
+        title: t("sourcePagesDeleteConfirm"),
+        onConfirm: () => remove.mutate(row),
+      },
+    };
+  }
+
+  const sourceItems = sources.data?.items ?? [];
+  const suggestionItems = suggestions.data?.items ?? [];
 
   const sourceColumns: ResponsiveColumnType<SourcePage>[] = [
     {
       title: t("sourcePagesPage"),
       mobilePrimary: true,
-      render: (_: unknown, row: SourcePage) => (
-        <a href={row.url} target="_blank" rel="noreferrer" className="font-medium break-all">
-          {row.name || row.url.replace("https://www.facebook.com/", "")}
-        </a>
-      ),
+      render: (_: unknown, row: SourcePage) => {
+        const label = row.name || row.url.replace("https://www.facebook.com/", "");
+        return (
+          <a
+            href={row.url}
+            target="_blank"
+            rel="noreferrer"
+            className="cell-primary break-all"
+            title={row.name || row.url}
+          >
+            {label}
+          </a>
+        );
+      },
     },
-    { title: t("movie"), width: 220, render: (_: unknown, row: SourcePage) => kindTag(row.movie_title) },
+    {
+      title: t("movie"),
+      key: "movie",
+      width: 220,
+      render: (_: unknown, row: SourcePage) => kindTag(row.movie_title),
+    },
     {
       title: t("sourcePagesAddedBy"),
+      key: "addedBy",
       width: 120,
-      render: (_: unknown, row: SourcePage) =>
-        row.added_by === "ai" ? (
-          <Tooltip title={row.ai_reason}>
-            <Tag color="geekblue">AI</Tag>
-          </Tooltip>
-        ) : (
-          <Tag>{t("sourcePagesManual")}</Tag>
-        ),
+      render: (_: unknown, row: SourcePage) => {
+        if (row.added_by === "ai") {
+          return (
+            <Tooltip title={row.ai_reason}>
+              <Tag color="geekblue">AI</Tag>
+            </Tooltip>
+          );
+        }
+        return <Tag>{t("sourcePagesManual")}</Tag>;
+      },
     },
     {
       title: t("sourcePagesLastQueued"),
-      width: 160,
+      key: "lastQueued",
+      width: 180,
+      render: (_: unknown, row: SourcePage) => {
+        const value = row.last_queued_at ? new Date(row.last_queued_at).toLocaleString() : "—";
+        const slowed =
+          row.quiet_runs > 0
+            ? ` · ${t("sourcePagesSlowed", { n: Math.min(8, 2 ** row.quiet_runs) })}`
+            : "";
+        return (
+          <span className="cell-secondary break-words" title={`${value}${slowed}`}>
+            {value}
+            {slowed}
+          </span>
+        );
+      },
+    },
+    {
+      title: t("enabled"),
+      key: "enabled",
+      width: 92,
       render: (_: unknown, row: SourcePage) => (
-        <Typography.Text type="secondary" className="text-xs break-words">
-          {row.last_queued_at ? new Date(row.last_queued_at).toLocaleString() : "—"}
-          {row.quiet_runs > 0 ? ` · ${t("sourcePagesSlowed", { n: Math.min(8, 2 ** row.quiet_runs) })}` : ""}
-        </Typography.Text>
+        <Switch
+          size="small"
+          checked={Boolean(row.enabled)}
+          loading={toggle.isPending && toggle.variables?.id === row.id}
+          onChange={() => toggle.mutate(row)}
+          aria-label={t("enabled")}
+        />
       ),
     },
     {
-      title: "",
-      width: 200,
+      title: t("actions"),
+      key: "actions",
       mobileHidden: true,
       render: (_: unknown, row: SourcePage) => (
-        <div className="flex items-center gap-2">
-          <Switch size="small" checked={!!row.enabled} onChange={() => toggle.mutate(row)} />
-          <Tooltip title={t("sourcePagesRun")}>
-            <Button size="small" icon={<PlayCircleOutlined />} loading={run.isPending && run.variables?.id === row.id} onClick={() => run.mutate(row)} />
-          </Tooltip>
-          <Popconfirm title={t("sourcePagesDeleteConfirm")} onConfirm={() => remove.mutate(row)}>
-            <Button size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
-        </div>
+        <TableActions actions={[runAction(row), deleteAction(row)]} />
       ),
     },
   ];
@@ -119,44 +208,66 @@ export default function SourcePagesCard() {
       title: t("sourcePagesPage"),
       mobilePrimary: true,
       render: (_: unknown, row: SourcePageSuggestion) => (
-        <a href={row.url} target="_blank" rel="noreferrer" className="break-all">
+        <a href={row.url} target="_blank" rel="noreferrer" className="cell-primary break-all" title={row.url}>
           {row.name}
         </a>
       ),
     },
     {
       title: t("movie"),
+      key: "movie",
       width: 260,
-      render: (_: unknown, row: SourcePageSuggestion) =>
-        row.kind === "film" ? (
-          kindTag(row.movie_title)
-        ) : (
+      render: (_: unknown, row: SourcePageSuggestion) => {
+        if (row.kind === "film") {
+          return kindTag(row.movie_title);
+        }
+        return (
           <Tooltip title={row.films.join(", ")}>
             <Tag color="purple">{t("sourcePagesSharedFilms", { n: row.films.length })}</Tag>
           </Tooltip>
-        ),
+        );
+      },
     },
-    { title: t("sourcePagesPosts"), dataIndex: "posts", width: 110, align: "right" },
     {
-      title: "",
-      width: 90,
+      title: t("sourcePagesPosts"),
+      dataIndex: "posts",
+      width: 120,
+      align: "right",
+      render: (value: number) => <span className="tabular-nums">{value.toLocaleString()}</span>,
+    },
+    {
+      title: t("actions"),
+      key: "actions",
       mobileHidden: true,
       render: (_: unknown, row: SourcePageSuggestion) => (
-        <Button size="small" icon={<PlusOutlined />} loading={add.isPending && add.variables?.url === row.url} onClick={() => add.mutate({ url: row.url, movieId: row.movie_id, name: row.name })}>
-          {t("sourcePagesAdd")}
-        </Button>
+        <TableActions
+          actions={[
+            {
+              key: "add",
+              label: t("sourcePagesAdd"),
+              icon: <PlusOutlined />,
+              onClick: () => add.mutate({ url: row.url, movieId: row.movie_id, name: row.name }),
+              disabled: add.isPending && add.variables?.url === row.url,
+            },
+          ]}
+        />
       ),
     },
   ];
 
   return (
-    <DashboardCard title={<CardHeading icon={<GlobalOutlined />} title={t("sourcePagesTitle")} desc={t("sourcePagesDesc")} />}>
+    <DashboardCard
+      title={
+        <CardHeading icon={<GlobalOutlined />} title={t("sourcePagesTitle")} desc={t("sourcePagesDesc")} />
+      }
+    >
       <div className="mb-4 flex flex-wrap gap-2">
         <Input
           className="min-w-[260px] flex-1"
           placeholder="https://www.facebook.com/traibuonnguoi.movie.vn"
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          onChange={(event) => setUrl(event.target.value)}
+          aria-label={t("sourcePagesPage")}
         />
         <Select
           showSearch
@@ -165,56 +276,77 @@ export default function SourcePagesCard() {
           value={movieId ?? ""}
           onChange={(value) => setMovieId(value || null)}
           options={movieOptions}
+          aria-label={t("movie")}
         />
-        <Button type="primary" icon={<PlusOutlined />} loading={add.isPending} disabled={!url.trim()} onClick={() => add.mutate({ url, movieId })}>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          loading={add.isPending}
+          disabled={!url.trim()}
+          onClick={() => add.mutate({ url, movieId })}
+        >
           {t("sourcePagesAdd")}
         </Button>
       </div>
 
-      {isMobile ? (
-        <MobileTable
-          rowKey="id"
-          loading={sources.isLoading}
-          dataSource={sources.data?.items ?? []}
-          columns={sourceColumns}
-          empty={t("sourcePagesEmpty")}
+      {sources.isError ? (
+        <ErrorState
+          message={t("loadFailed")}
+          onRetry={() => {
+            void sources.refetch();
+          }}
+          retryLabel={t("retry")}
         />
       ) : (
-      <Table<SourcePage>
-        size="small"
-        rowKey="id"
-        loading={sources.isLoading}
-        dataSource={sources.data?.items ?? []}
-        pagination={{ pageSize: 10, size: "small" }}
-        scroll={{ x: 760 }}
-        locale={{ emptyText: t("sourcePagesEmpty") }}
-        columns={sourceColumns}
-      />
+        <DataTable<SourcePage>
+          rowKey="id"
+          loading={sources.isLoading}
+          dataSource={sourceItems}
+          pagination={{ pageSize: 10, showSizeChanger: false }}
+          locale={{ emptyText: <EmptyState compact description={t("sourcePagesEmpty")} /> }}
+          mobile={{
+            title: (row) => <TableActions actions={[runAction(row), deleteAction(row)]} />,
+            empty: <EmptyState compact description={t("sourcePagesEmpty")} />,
+          }}
+          columns={sourceColumns}
+        />
       )}
-
-      <Typography.Title level={5}      />
 
       <Typography.Title level={5} className="!mt-6 flex items-center gap-1.5">
         {t("sourcePagesSuggestions")}
         <Hint text={t("sourcePagesSuggestionsHint")} />
       </Typography.Title>
-      {isMobile ? (
-        <MobileTable
-          rowKey={(row) => `${row.kind}|${row.movie_id ?? ""}|${row.url}`}
-          loading={suggestions.isLoading}
-          dataSource={suggestions.data?.items ?? []}
-          columns={suggestionColumns}
+
+      {suggestions.isError ? (
+        <ErrorState
+          message={t("loadFailed")}
+          onRetry={() => {
+            void suggestions.refetch();
+          }}
+          retryLabel={t("retry")}
         />
       ) : (
-      <Table<SourcePageSuggestion>
-        size="small"
-        rowKey={(row) => `${row.kind}|${row.movie_id ?? ""}|${row.url}`}
-        loading={suggestions.isLoading}
-        dataSource={suggestions.data?.items ?? []}
-        pagination={{ pageSize: 10, size: "small" }}
-        scroll={{ x: 760 }}
-        columns={suggestionColumns}
-      />
+        <DataTable<SourcePageSuggestion>
+          rowKey={(row) => `${row.kind}|${row.movie_id ?? ""}|${row.url}`}
+          loading={suggestions.isLoading}
+          dataSource={suggestionItems}
+          pagination={{ pageSize: 10, showSizeChanger: false }}
+          locale={{ emptyText: <EmptyState compact description={t("sourcePagesEmpty")} /> }}
+          mobile={{
+            title: (row) => (
+              <Button
+                size="small"
+                icon={<PlusOutlined />}
+                loading={add.isPending && add.variables?.url === row.url}
+                onClick={() => add.mutate({ url: row.url, movieId: row.movie_id, name: row.name })}
+              >
+                {t("sourcePagesAdd")}
+              </Button>
+            ),
+            empty: <EmptyState compact description={t("sourcePagesEmpty")} />,
+          }}
+          columns={suggestionColumns}
+        />
       )}
     </DashboardCard>
   );

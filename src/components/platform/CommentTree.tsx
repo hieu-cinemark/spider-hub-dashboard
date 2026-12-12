@@ -25,6 +25,7 @@ export interface CommentNode {
   orphan: boolean;
 }
 
+/*** Dựng cây bình luận từ danh sách phẳng: con nằm trong trang thì lồng vào cha, còn lại thành gốc. ***/
 export function buildCommentTree(items: CommentWithPost[]): CommentNode[] {
   const byExternalId = new Map<string, CommentWithPost>();
   for (const comment of items) {
@@ -66,14 +67,17 @@ export function buildCommentTree(items: CommentWithPost[]): CommentNode[] {
   return roots;
 }
 
+/*** Đếm toàn bộ node của cây, kể cả các nhánh con. ***/
 function countNodes(nodes: CommentNode[]): number {
   return nodes.reduce((sum, node) => sum + 1 + countNodes(node.children), 0);
 }
 
+/*** Số bình luận là reply (tổng node trừ số bình luận gốc). ***/
 export function countReplies(nodes: CommentNode[]): number {
   return countNodes(nodes) - nodes.length;
 }
 
+/*** Dòng meta của một bình luận: thời điểm cào, lượt cảm xúc, số reply và link bài. ***/
 function CommentMeta({ comment }: { comment: CommentWithPost }) {
   const { t } = useTranslation();
   return (
@@ -103,6 +107,10 @@ function CommentMeta({ comment }: { comment: CommentWithPost }) {
   );
 }
 
+/**
+ * Một bình luận trong cây, tự đệ quy cho các reply. Nhánh con được thụt vào
+ * bằng một đường kẻ đứt, đúng kiểu luồng hội thoại.
+ */
 function CommentRow({
   node,
   depth,
@@ -143,7 +151,9 @@ function CommentRow({
         <div className="cell-stack min-w-0 flex-1 gap-1.5">
           {/* Dòng tiêu đề: tên tác giả (đậm) + nền tảng + nhãn "trả lời". */}
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="cell-primary truncate-1 !font-semibold">{comment.author_name || "—"}</span>
+            <span className="cell-primary min-w-0 truncate-1 !font-semibold" title={comment.author_name ?? undefined}>
+              {comment.author_name || "—"}
+            </span>
             <PlatformBadge platform={comment.platform} size={20} showLabel={false} />
             {depth > 0 ? (
               <span className="rounded-md bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[var(--accent-deep)]">
@@ -167,7 +177,7 @@ function CommentRow({
           {/* Nội dung bình luận: cỡ chữ riêng, không dùng chung class của
               tiêu đề - trước đây nó cùng font-weight với tên tác giả nên
               hai dòng "đậm" cạnh nhau rất chật. */}
-          <span className="text-[14px] leading-[1.6] break-words whitespace-pre-line text-[var(--ink-soft)]">
+          <span className="font-prose text-[13.5px] leading-[1.65] break-words whitespace-pre-line text-[var(--ink-soft)]">
             {comment.message || "—"}
           </span>
 
@@ -191,12 +201,15 @@ function CommentRow({
   );
 }
 
+/** Toàn bộ cây bình luận của một trang dữ liệu, kèm dòng tóm tắt số reply. **/
 export default function CommentTree({ items }: { items: CommentWithPost[] }) {
   const { t } = useTranslation();
   const roots = useMemo(() => buildCommentTree(items), [items]);
   const replies = useMemo(() => countReplies(roots), [roots]);
 
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    return null;
+  }
 
   return (
     <div className="flex flex-col gap-3">

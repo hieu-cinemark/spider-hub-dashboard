@@ -59,7 +59,7 @@ export default function AiSettingsCard() {
       title={<CardHeading icon={<RobotOutlined />} title={t("aiSettingsTitle")} desc={t("aiSettingsDesc")} />}
     >
       {!isLoading && data && !data.configured ? (
-        <Alert type="warning" showIcon className="mb-4" message={t("aiSettingsNotConfigured")} />
+        <Alert type="warning" showIcon className="mb-4" title={t("aiSettingsNotConfigured")} />
       ) : null}
       {data?.active_provider ? (
         <Typography.Paragraph type="secondary" className="mb-4 text-sm">

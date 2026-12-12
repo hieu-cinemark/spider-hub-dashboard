@@ -20,3 +20,19 @@ export function formatRelativeTime(iso: string | null, t: Translate): string {
   const days = Math.round(hours / 24);
   return t("timeDaysAgo", { n: days });
 }
+
+/*** Nhãn "N lỗi" đúng số ít/số nhiều (tiếng Việt hai dạng giống nhau). ***/
+export function formatErrorCount(count: number, t: Translate): string {
+  if (count === 1) {
+    return t("crawlIssueErrorsOne", { n: count });
+  }
+  return t("crawlIssueErrors", { n: count });
+}
+
+/*** Nhãn "N cảnh báo" đúng số ít/số nhiều. ***/
+export function formatWarningCount(count: number, t: Translate): string {
+  if (count === 1) {
+    return t("crawlIssueWarningsOne", { n: count });
+  }
+  return t("crawlIssueWarnings", { n: count });
+}
