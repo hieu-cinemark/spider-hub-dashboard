@@ -795,6 +795,8 @@ const en = {
   proxyTiktokCombineHint: "On: each TikTok job runs both keyword search and the matching hashtag feed, results merged (deduped). Off: only the job's own form.",
   crawlYoutubeContinuous: "YouTube runs continuously",
   crawlYoutubeContinuousHint: "On: when the YouTube queues are empty, queue searches for the films crawled longest ago (each film at most every 3h).",
+  crawlTiktokContinuous: "TikTok runs continuously",
+  crawlTiktokContinuousHint: "On: when the TikTok queue and all lanes are idle, queue searches for the keywords crawled longest ago (each keyword at most every 3h).",
   crawlYoutubeTranscripts: "Fetch YouTube transcripts",
   crawlYoutubeTranscriptsHint: "On: new videos also fetch their subtitles (once per video), stored for analysis and used by the relevance filter.",
   crawlSectionBudget: "Facebook/Threads request budget",

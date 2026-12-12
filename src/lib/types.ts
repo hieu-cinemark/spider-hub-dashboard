@@ -522,6 +522,7 @@ export interface ProxySettings {
   author_model_threshold: number;
   tiktok_combine_search: boolean;
   youtube_continuous: boolean;
+  tiktok_continuous: boolean;
   youtube_transcripts: boolean;
   threads_channels_continuous: boolean;
   public_comments_proxy_id: number;

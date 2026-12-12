@@ -761,6 +761,8 @@ export const vi: Record<TranslationKey, string> = {
   proxyTiktokCombineHint: "Bật: mỗi job TikTok chạy cả tìm theo từ khoá lẫn feed hashtag tương ứng, gộp kết quả (bỏ trùng). Tắt: chỉ chạy đúng dạng của job.",
   crawlYoutubeContinuous: "YouTube chạy liên tục",
   crawlYoutubeContinuousHint: "Bật: khi hàng đợi YouTube trống, tự xếp tìm kiếm cho các phim lâu chưa cào nhất (mỗi phim tối đa 3 giờ/lần).",
+  crawlTiktokContinuous: "TikTok chạy liên tục",
+  crawlTiktokContinuousHint: "Bật: khi hàng đợi TikTok và các làn đều trống, tự xếp tìm kiếm cho các từ khoá lâu chưa cào nhất (mỗi từ khoá tối đa 3 giờ/lần).",
   crawlYoutubeTranscripts: "Lấy transcript YouTube",
   crawlYoutubeTranscriptsHint: "Bật: video mới lấy thêm phụ đề (mỗi video một lần), lưu để phân tích và dùng khi lọc bài liên quan.",
   crawlSectionBudget: "Hạn mức request Facebook/Threads",

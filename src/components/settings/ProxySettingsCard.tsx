@@ -100,6 +100,7 @@ const SECTIONS: SectionMeta[] = [
       { name: "threads_channel_workers", kind: "int", label: "crawlThreadsWorkers", hint: "crawlThreadsWorkersHint", min: 0, max: 16 },
       { name: "threads_channels_queue_target", kind: "int", label: "crawlThreadsQueue", hint: "crawlThreadsQueueHint", min: 0, max: 200 },
       { name: "youtube_continuous", kind: "switch", label: "crawlYoutubeContinuous", hint: "crawlYoutubeContinuousHint" },
+      { name: "tiktok_continuous", kind: "switch", label: "crawlTiktokContinuous", hint: "crawlTiktokContinuousHint" },
       { name: "youtube_transcripts", kind: "switch", label: "crawlYoutubeTranscripts", hint: "crawlYoutubeTranscriptsHint" },
       { name: "threads_channels_continuous", kind: "switch", label: "crawlThreadsContinuous", hint: "crawlThreadsContinuousHint" },
       { name: "public_comments_proxy_id", kind: "int", label: "crawlPubCommentsProxy", hint: "crawlPubCommentsProxyHint", min: 1, max: 1000000 },
