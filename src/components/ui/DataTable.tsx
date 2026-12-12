@@ -48,7 +48,8 @@ export interface DataTableProps<T extends Record<string, any>>
   columns: ResponsiveColumnType<T>[];
   /** Độ rộng tối thiểu cột hành động, ghi đè mặc định. */
   actionColumnWidth?: number;
-  /** Bật/tắt ghim header; mặc định bật. */
+  /** Bật/tắt ghim header (thân bảng tự cuộn). Mặc định chỉ bật khi bảng không phân trang:
+   *  bảng đã chia trang mà còn cuộn trong thì dòng cuối bị cắt ngang, trông như lỗi. */
   stickyHeader?: boolean;
   /** Cách hiển thị trên mobile; mặc định dùng MobileTable. */
   mobile?: DataTableMobile<T>;
@@ -107,13 +108,17 @@ function normalizeColumns<T extends Record<string, any>>(
 export default function DataTable<T extends Record<string, any>>({
   columns,
   actionColumnWidth = ACTION_COLUMN_MIN_WIDTH,
-  stickyHeader = true,
+  stickyHeader,
   mobile,
   scroll,
   ...tableProps
 }: DataTableProps<T>) {
   const isMobile = useIsMobile();
   const normalized = normalizeColumns(columns, actionColumnWidth);
+  let useStickyHeader = tableProps.pagination === false;
+  if (stickyHeader !== undefined) {
+    useStickyHeader = stickyHeader;
+  }
 
   if (isMobile && mobile?.disabled !== true) {
     return (
@@ -134,7 +139,7 @@ export default function DataTable<T extends Record<string, any>>({
   return (
     <Table<T>
       size="small"
-      className={`data-table ${stickyHeader ? "data-table-sticky" : ""} ${tableProps.className ?? ""}`}
+      className={`data-table ${useStickyHeader ? "data-table-sticky" : ""} ${tableProps.className ?? ""}`}
       {...tableProps}
       scroll={mergeScroll(scroll)}
       columns={normalized}

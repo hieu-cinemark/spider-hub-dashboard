@@ -55,7 +55,7 @@
   --radius-sheet: 14px;
 
   /* ---- Terminal ---- */
-  --app-header-height: 48px;
+  --app-header-height: 56px;
   --scanline-opacity: 0.5;
   --terminal-grid: rgba(10, 107, 30, 0.07);
 
@@ -359,6 +359,10 @@ samp,
   min-height: var(--app-header-height);
   padding-block: 0;
   line-height: 1.25;
+  /* Căn nội dung giữa theo chiều dọc, không để dính sát mép trên. */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   background: var(--paper-deep) !important;
   border-bottom: 1px solid var(--line-strong);
 }
@@ -1977,4 +1981,11 @@ html[data-effects="off"] .app-scanlines::before {
   .term-line-index {
     display: none;
   }
+}
+
+/* Hàng đo độ rộng cột ẩn của antd (khi có scroll.x): rule padding !important của ô
+   bảng ở trên làm nó cao 16px, thành một khoảng trống dưới header bảng. */
+.ant-table-tbody > tr.ant-table-measure-row > td {
+  padding: 0 !important;
+  border: 0 !important;
 }
