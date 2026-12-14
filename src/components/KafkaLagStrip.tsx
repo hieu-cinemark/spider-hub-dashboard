@@ -67,6 +67,9 @@ function lagTone(row: KafkaLagEntry): StatusTone {
   if (row.error) {
     return "neutral";
   }
+  if (hasNoConsumer(row)) {
+    return "neutral";
+  }
   if ((row.lag ?? 0) >= KAFKA_LAG_ALERT) {
     return "danger";
   }
@@ -88,6 +91,25 @@ function lagBarColor(tone: StatusTone): string {
     return "var(--ok)";
   }
   return "var(--muted)";
+}
+
+/*** Hàng đợi không có consumer nào trong group (nền tảng đang tắt): tin nhắn chờ chứ không phải tắc. ***/
+function hasNoConsumer(row: KafkaLagEntry): boolean {
+  if (row.error) {
+    return false;
+  }
+  return row.members === 0;
+}
+
+/*** Hàng đợi bị coi là tắc: có consumer (hoặc không biết) mà tin nhắn vẫn dồn quá ngưỡng. ***/
+function isStuck(row: KafkaLagEntry): boolean {
+  if (row.error) {
+    return false;
+  }
+  if (hasNoConsumer(row)) {
+    return false;
+  }
+  return (row.lag ?? 0) >= KAFKA_LAG_ALERT;
 }
 
 /*** Tông màu tổng của cả dải: có hàng tắc là đỏ, còn tồn đọng là hổ phách. ***/
@@ -116,7 +138,8 @@ export default function KafkaLagStrip() {
   );
 
   const totalLag = rows.reduce((sum, row) => sum + (row.lag ?? 0), 0);
-  const stuck = rows.filter((row) => !row.error && (row.lag ?? 0) >= KAFKA_LAG_ALERT).length;
+  const stuck = rows.filter((row) => isStuck(row)).length;
+  const idle = rows.filter((row) => hasNoConsumer(row) && (row.lag ?? 0) > 0).length;
   const totalTone = globalTone(stuck, totalLag);
 
   return (
@@ -128,6 +151,7 @@ export default function KafkaLagStrip() {
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge tone={totalTone}>{t("kafkaLagTotal", { n: totalLag.toLocaleString() })}</StatusBadge>
             {stuck > 0 ? <StatusBadge tone="danger">{t("kafkaLagStuckCount", { n: stuck })}</StatusBadge> : null}
+            {idle > 0 ? <StatusBadge tone="neutral">{t("kafkaLagIdleCount", { n: idle })}</StatusBadge> : null}
           </div>
         ) : undefined
       }
@@ -146,7 +170,8 @@ export default function KafkaLagStrip() {
         <div className="flex flex-col gap-1.5">
           {rows.map((row) => {
             const lag = row.lag ?? 0;
-            const alert = !row.error && lag >= KAFKA_LAG_ALERT;
+            const alert = isStuck(row);
+            const paused = hasNoConsumer(row) && lag > 0;
             const platform = kafkaLagPlatform(row.label);
             const percent = lagPercent(lag);
             const tone = lagTone(row);
@@ -181,6 +206,7 @@ export default function KafkaLagStrip() {
                   <span className="min-w-0 break-all text-right text-[11px] text-[var(--muted)]" title={`${row.topic} · ${row.group_id}`}>
                     {row.topic} · {row.group_id}
                   </span>
+                  {paused ? <StatusBadge tone="neutral">{t("kafkaLagNoConsumerBadge")}</StatusBadge> : null}
                   <StatusBadge tone={tone} className="tabular-nums">
                     {row.error ? t("kafkaLagUnavailable") : lag.toLocaleString()}
                   </StatusBadge>
@@ -188,6 +214,13 @@ export default function KafkaLagStrip() {
               </div>
             );
 
+            if (paused) {
+              return (
+                <Tooltip key={row.label} title={t("kafkaLagNoConsumer")}>
+                  {rowNode}
+                </Tooltip>
+              );
+            }
             if (alert) {
               return (
                 <Tooltip key={row.label} title={t("kafkaLagHigh")}>

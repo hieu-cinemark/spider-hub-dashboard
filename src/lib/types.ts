@@ -705,6 +705,8 @@ export interface KafkaLagEntry {
   topic: string;
   group_id: string;
   lag: number | null;
+  // Số consumer đang đọc group: 0 = không tiến trình nào đọc (nền tảng đang tắt), null/thiếu = không hỏi được broker.
+  members?: number | null;
   error: string | null;
 }
 
