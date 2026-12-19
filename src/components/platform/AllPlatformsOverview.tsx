@@ -41,6 +41,7 @@ import { CHART_HEIGHT, STALE_CRAWL_MS, TIMESERIES_DAYS } from "@/lib/constants";
 import { summarizeAccounts } from "@/lib/accountPool";
 import { formatErrorCount, formatRelativeTime, formatWarningCount } from "@/lib/format";
 import type { JobTask, PlatformStat } from "@/lib/types";
+import { formatVnDayMonthTime } from "@/lib/vnTime";
 
 const PlatformTotalsChart = dynamic(() => import("@/components/PlatformTotalsChart"), {
   ssr: false,
@@ -326,13 +327,7 @@ export default function AllPlatformsOverview() {
   const opsCurrent = opsMetrics?.current;
   const hasOpsData = opsSeries.length > 0;
   const opsSince = hasOpsData
-    ? new Date(Math.min(...opsSeries.map((p) => p.ts)) * 1000).toLocaleString(undefined, {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
+    ? formatVnDayMonthTime(Math.min(...opsSeries.map((p) => p.ts)) * 1000)
     : "";
 
   const success = useMemo(() => jobSuccess(jobs?.history ?? []), [jobs]);

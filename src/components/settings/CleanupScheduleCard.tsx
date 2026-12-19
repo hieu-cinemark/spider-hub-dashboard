@@ -12,6 +12,7 @@ import { useCleanupHistory, useCleanupSettings, useRunCleanup, useSetCleanupSett
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { formatRelativeTime } from "@/lib/format";
 import type { CleanupRunSummary, CleanupSettings } from "@/lib/types";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 const TIME_FORMAT = "HH:mm";
 
@@ -198,7 +199,7 @@ export default function CleanupScheduleCard() {
       width: 200,
       mobilePrimary: true,
       render: (value: string) => (
-        <span className="cell-primary tabular-nums" title={new Date(value).toLocaleString()}>
+        <span className="cell-primary tabular-nums" title={formatVnDateTime(value)}>
           {formatRelativeTime(value, t)}
         </span>
       ),

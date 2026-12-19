@@ -9,6 +9,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { formatRelativeTime } from "@/lib/format";
 import type { CommentWithPost } from "@/lib/types";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 /**
  * Toàn bộ bản ghi của một bình luận.
@@ -130,10 +131,10 @@ export default function CommentDetailDrawer({
         <DetailRow label={t("columnReactions")}>{comment.reactions_count.toLocaleString()}</DetailRow>
         <DetailRow label={t("columnReplies")}>{comment.replies_count.toLocaleString()}</DetailRow>
         <DetailRow label={t("columnPostedAt")}>
-          {comment.posted_at ? new Date(comment.posted_at).toLocaleString() : "—"}
+          {comment.posted_at ? formatVnDateTime(comment.posted_at) : "—"}
         </DetailRow>
         <DetailRow label={t("columnScraped")}>
-          {new Date(comment.scraped_at).toLocaleString()}
+          {formatVnDateTime(comment.scraped_at)}
         </DetailRow>
         {comment.sentiment ? (
           <DetailRow label={t("columnSentiment")}>{comment.sentiment}</DetailRow>

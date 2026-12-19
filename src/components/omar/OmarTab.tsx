@@ -17,6 +17,7 @@ import { formatRelativeTime } from "@/lib/format";
 import type { OmarHashtagProgress } from "@/lib/types";
 import Hint from "@/components/Hint";
 import RelatedHashtags from "./RelatedHashtags";
+import { formatVnDayMonthTime } from "@/lib/vnTime";
 
 // Tab Omar (TikTok): key Omar API, tổng request mỗi ngày / số request đồng thời, hạn mức của gói, lượt cào hashtag TikTok chạy
 // liên tục khi key đúng (Chạy ngay / Dừng), tiến độ từng hashtag và bình luận - xem cinemark-api app/services/omar/ và
@@ -371,12 +372,7 @@ export default function OmarTab() {
               <Tooltip title={t(data.paused.reason === "key" ? "omarPausedKeyHint" : "omarPausedQuotaHint")}>
                 <Tag color="warning">
                   {t(data.paused.reason === "key" ? "omarPausedKey" : "omarPausedQuota", {
-                    time: new Date(data.paused.until).toLocaleString(locale === "vi" ? "vi-VN" : "en-US", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      day: "2-digit",
-                      month: "2-digit",
-                    }),
+                    time: formatVnDayMonthTime(data.paused.until),
                   })}
                 </Tag>
               </Tooltip>

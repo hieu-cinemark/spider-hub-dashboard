@@ -40,6 +40,7 @@ import { poolStatusInfo } from "@/lib/poolStatus";
 import { checkStatusLabelKey, checkStatusTagColor } from "@/lib/accountHealth";
 import { formatRelativeTime } from "@/lib/format";
 import type { Account, AccountInput } from "@/lib/types";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 // Thông tin đăng nhập được cache theo từng tài khoản, để đóng modal của tài
 // khoản này không thể để lại bí mật của tài khoản khác, và để xoá được cache
@@ -172,7 +173,7 @@ function AccountPoolTag({ account }: { account: Account }) {
   const tag = <StatusBadge tone={toneFromTagColor(info.tagColor)}>{t(info.labelKey)}</StatusBadge>;
 
   if (info.labelKey === "poolStatusCooldown" && account.cooldown_until) {
-    const until = new Date(account.cooldown_until).toLocaleString();
+    const until = formatVnDateTime(account.cooldown_until);
     return <Tooltip title={t("cooldownUntilTooltip", { time: until })}>{tag}</Tooltip>;
   }
   if (!account.last_check_note) {
@@ -467,7 +468,7 @@ export default function AccountsTable() {
         <Tooltip
           title={
             record.last_checked_at
-              ? t("sessionCheckedAt", { time: new Date(record.last_checked_at).toLocaleString() })
+              ? t("sessionCheckedAt", { time: formatVnDateTime(record.last_checked_at) })
               : undefined
           }
         >

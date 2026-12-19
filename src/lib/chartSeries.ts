@@ -1,26 +1,20 @@
 import type { TimeseriesPoint } from "@/lib/types";
-
-function isoDay(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
+import { shiftDayKey, vnToday } from "@/lib/vnTime";
 
 // cinemark-api's /stats/*timeseries only returns days that actually have
 // rows - a day with zero posts is simply missing, which made line charts
 // silently bridge the gap (Sep 26 vanished from the x-axis instead of
 // reading as a 0). Every chart over these series goes through this so the
-// axis always shows the full window, ending today.
+// axis always shows the full window, ending today (ngày hôm nay theo giờ Việt Nam).
 export function dayWindow(days: number, points: TimeseriesPoint[] = []): string[] {
   const out = new Set<string>();
-  const today = new Date();
+  const today = vnToday();
   for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    out.add(isoDay(d));
+    out.add(shiftDayKey(today, -i));
   }
-  for (const row of points) out.add(row.day);
+  for (const row of points) {
+    out.add(row.day);
+  }
   return Array.from(out).sort();
 }
 

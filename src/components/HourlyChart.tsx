@@ -6,13 +6,16 @@ import type { HourlyPoint } from "@/lib/types";
 import { platformChartColor } from "@/lib/chartSeries";
 import { platformLabel } from "@/lib/platform";
 import { useColorTheme } from "@/theme/ThemeProvider";
+import { formatVnDayMonth, formatVnHourLabel } from "@/lib/vnTime";
 
 const HOUR_MS = 3_600_000;
 
 function label(ms: number, withDay: boolean): string {
-  const d = new Date(ms);
-  const hh = `${String(d.getHours()).padStart(2, "0")}:00`;
-  return withDay ? `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${hh}` : hh;
+  const hh = formatVnHourLabel(ms);
+  if (withDay) {
+    return `${formatVnDayMonth(ms)} ${hh}`;
+  }
+  return hh;
 }
 
 // New posts or comments per hour, stacked by platform. The API only returns

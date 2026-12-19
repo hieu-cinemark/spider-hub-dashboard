@@ -14,6 +14,7 @@ import { PLATFORM_META, PlatformIcon, platformLabel } from "@/lib/platform";
 import AllPlatformsOverview from "./AllPlatformsOverview";
 import PlatformDetail from "./PlatformDetail";
 import TikTokPlatformView from "./TikTokPlatformView";
+import { formatVnClock } from "@/lib/vnTime";
 
 /**
  * Trang nền tảng: một tab "Tổng quan" cho toàn hệ thống và một tab cho từng
@@ -71,7 +72,7 @@ export default function PlatformTabs() {
               <Tooltip title={new Date(dataUpdatedAt).toLocaleString()}>
                 <Typography.Text className="text-[11.5px] font-medium tabular-nums text-[var(--ink-soft)]">
                   {t("statsUpdatedAt", {
-                    time: new Date(dataUpdatedAt).toLocaleTimeString(undefined, { hour12: false }),
+                    time: formatVnClock(dataUpdatedAt),
                   })}
                 </Typography.Text>
               </Tooltip>

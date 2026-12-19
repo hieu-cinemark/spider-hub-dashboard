@@ -30,6 +30,7 @@ import {
 } from "@/lib/logParser";
 import { formatErrorCount, formatWarningCount } from "@/lib/format";
 import { platformLabel, PLATFORM_META } from "@/lib/platform";
+import { formatVnClock } from "@/lib/vnTime";
 
 type SeverityTab = "all" | "error" | "warning" | "info";
 
@@ -181,7 +182,7 @@ export default function LogSummary({ kind, sourceLabel }: { kind: "spider-hub" |
     if (!dataUpdatedAt) {
       return "";
     }
-    return t("statsUpdatedAt", { time: new Date(dataUpdatedAt).toLocaleTimeString() });
+    return t("statsUpdatedAt", { time: formatVnClock(dataUpdatedAt) });
   }
 
   return (

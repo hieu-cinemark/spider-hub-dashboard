@@ -14,6 +14,7 @@ import { useMovies } from "@/hooks/useMovies";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { api } from "@/lib/api";
 import type { SourcePage, SourcePageSuggestion } from "@/lib/types";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 const SOURCES_KEY = ["facebook", "source-pages"];
 const SUGGESTIONS_KEY = ["facebook", "source-page-suggestions"];
@@ -166,7 +167,7 @@ export default function SourcePagesCard() {
       key: "lastQueued",
       width: 180,
       render: (_: unknown, row: SourcePage) => {
-        const value = row.last_queued_at ? new Date(row.last_queued_at).toLocaleString() : "—";
+        const value = row.last_queued_at ? formatVnDateTime(row.last_queued_at) : "—";
         const slowed =
           row.quiet_runs > 0
             ? ` · ${t("sourcePagesSlowed", { n: Math.min(8, 2 ** row.quiet_runs) })}`

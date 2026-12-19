@@ -9,6 +9,7 @@ import { checkStatusLabelKey } from "@/lib/accountHealth";
 import { poolStatusInfo } from "@/lib/poolStatus";
 import { formatRelativeTime } from "@/lib/format";
 import type { Account } from "@/lib/types";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 /**
  * The full account record.
@@ -61,7 +62,7 @@ export default function AccountDetailDrawer({
           {formatRelativeTime(account.last_used_at, t)}
         </DetailRow>
         <DetailRow label={t("accountCooldownUntil")}>
-          {account.cooldown_until ? new Date(account.cooldown_until).toLocaleString() : "—"}
+          {account.cooldown_until ? formatVnDateTime(account.cooldown_until) : "—"}
         </DetailRow>
         <DetailRow label={t("accountConsecutiveFailures")}>{account.consecutive_failures ?? 0}</DetailRow>
         {account.last_check_note ? (
@@ -76,7 +77,7 @@ export default function AccountDetailDrawer({
             <CopyButton value={account.id} />
           </span>
         </DetailRow>
-        <DetailRow label={t("accountCreated")}>{new Date(account.created_at).toLocaleString()}</DetailRow>
+        <DetailRow label={t("accountCreated")}>{formatVnDateTime(account.created_at)}</DetailRow>
         <DetailRow label="Enabled">{account.enabled ? t("enabled") : t("accountFilterDisabled")}</DetailRow>
       </DetailSection>
     </DetailDrawer>

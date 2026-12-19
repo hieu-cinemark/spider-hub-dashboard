@@ -29,6 +29,7 @@ import { useTranslation } from "@/i18n/LocaleProvider";
 import type { TranslationKey } from "@/i18n/translations";
 import { poolStatusInfo } from "@/lib/poolStatus";
 import type { Proxy, ProxyInput, ProxyIpType } from "@/lib/types";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 const IP_TYPE_INFO = {
   static: { labelKey: "ipTypeStatic", tone: "ok" as const },
@@ -85,7 +86,7 @@ function ProxyPoolTag({ proxy }: { proxy: Proxy }) {
   const tag = <StatusBadge tone={toneFromTagColor(info.tagColor)}>{t(info.labelKey)}</StatusBadge>;
 
   if (info.labelKey === "poolStatusCooldown" && proxy.cooldown_until) {
-    const until = new Date(proxy.cooldown_until).toLocaleString();
+    const until = formatVnDateTime(proxy.cooldown_until);
     return <Tooltip title={t("cooldownUntilTooltip", { time: until })}>{tag}</Tooltip>;
   }
   return tag;

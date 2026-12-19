@@ -13,6 +13,7 @@ import { COMMENT_SUPPORTED_PLATFORMS } from "@/lib/constants";
 import { formatRelativeTime } from "@/lib/format";
 import PlatformBadge from "@/components/PlatformBadge";
 import type { Post } from "@/lib/types";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 /**
  * Phần bình luận trong modal chi tiết bài: nút xếp hàng cào bình luận và
@@ -181,7 +182,7 @@ export default function PostDetailModal({ post, onClose }: { post: Post | null; 
               <div className="detail-row">
                 <span className="detail-row-label">{t("columnPostedAt")}</span>
                 <span className="detail-row-value">
-                  {post.posted_at ? new Date(post.posted_at).toLocaleString() : "—"}
+                  {post.posted_at ? formatVnDateTime(post.posted_at) : "—"}
                 </span>
               </div>
             </div>

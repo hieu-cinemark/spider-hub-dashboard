@@ -99,9 +99,12 @@ export function platformColorScale(rawPlatforms: string[]): { domain: string[]; 
 // "Aug 28" - 14 full ISO dates crammed onto one chart's x-axis is the kind
 // of thing that's technically correct but unreadable.
 export function formatShortDay(day: string): string {
-  const parsed = new Date(`${day}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return day;
-  return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  // Khoá ngày là ngày lịch VN: đọc ở UTC để không bị trình duyệt dịch ngày.
+  const parsed = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    return day;
+  }
+  return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 export function platformSource(platform: string): string {

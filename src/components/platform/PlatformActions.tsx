@@ -25,6 +25,7 @@ import { useTriggerCrawl } from "@/hooks/useTriggerCrawl";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { PLATFORMS_WITH_TOKEN_REFRESH, QUERY_KEYS } from "@/lib/constants";
 import { platformLabel } from "@/lib/platform";
+import { formatVnTime } from "@/lib/vnTime";
 
 /*** Đổi số giây còn lại thành chuỗi ngắn kiểu "2h 15m" hoặc "37m". ***/
 function formatTtl(seconds: number): string {
@@ -124,7 +125,7 @@ export default function PlatformActions({ platform }: { platform: string }) {
   // hợp lệ trở lại (vd consumer tự khởi tạo lại bằng tài khoản khác) thì giữ
   // lỗi cũ ở dòng phụ.
   const failedAt = stream.finishedAt
-    ? ` (${new Date(stream.finishedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`
+    ? ` (${formatVnTime(stream.finishedAt)})`
     : "";
   /**
    * Mô tả của ô phiên hợp lệ: kèm ghi chú lần refresh lỗi trước đó nếu có,

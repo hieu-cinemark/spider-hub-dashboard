@@ -9,6 +9,7 @@ import { useTranslation } from "@/i18n/LocaleProvider";
 import { formatErrorCount, formatWarningCount } from "@/lib/format";
 import { formatLogClock } from "@/lib/logParser";
 import { platformLabel } from "@/lib/platform";
+import { formatVnClock } from "@/lib/vnTime";
 
 /*** Link tới trang log đã lọc sẵn theo mức độ và nền tảng. ***/
 function logsHref(platform?: string): string {
@@ -48,7 +49,7 @@ export default function CrawlHealthBanner({ platform }: { platform?: string }) {
         {dataUpdatedAt > 0 ? (
           <span className="crawl-status-ok-time">
             {t("crawlAllHealthyCheckedAt", {
-              time: new Date(dataUpdatedAt).toLocaleTimeString(undefined, { hour12: false }),
+              time: formatVnClock(dataUpdatedAt),
             })}
           </span>
         ) : null}

@@ -29,6 +29,7 @@ import type { TranslationKey } from "@/i18n/translations";
 import { formatRelativeTime } from "@/lib/format";
 import { platformLabel } from "@/lib/platform";
 import type { JobTask } from "@/lib/types";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 const JobResultsChart = dynamic(() => import("@/components/JobResultsChart"), {
   ssr: false,
@@ -96,7 +97,7 @@ function TimeCell({ epoch }: { epoch: number | null | undefined }) {
   const iso = epochIso(epoch);
   if (!iso) return <span className="cell-meta">—</span>;
   return (
-    <Tooltip title={new Date(iso).toLocaleString()}>
+    <Tooltip title={formatVnDateTime(iso)}>
       <span className="cell-meta whitespace-nowrap">{formatRelativeTime(iso, t)}</span>
     </Tooltip>
   );

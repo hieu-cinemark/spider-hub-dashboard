@@ -8,6 +8,7 @@ import { useTranslation } from "@/i18n/LocaleProvider";
 import { poolStatusInfo } from "@/lib/poolStatus";
 import { formatRelativeTime } from "@/lib/format";
 import type { Proxy } from "@/lib/types";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 /**
  * The full proxy record.
@@ -60,7 +61,7 @@ export default function ProxyDetailDrawer({
           {proxy.last_used_at ? formatRelativeTime(proxy.last_used_at, t) : "—"}
         </DetailRow>
         <DetailRow label={t("accountCooldownUntil")}>
-          {proxy.cooldown_until ? new Date(proxy.cooldown_until).toLocaleString() : "—"}
+          {proxy.cooldown_until ? formatVnDateTime(proxy.cooldown_until) : "—"}
         </DetailRow>
         <DetailRow label={t("accountConsecutiveFailures")}>{proxy.consecutive_failures ?? 0}</DetailRow>
       </DetailSection>
@@ -85,7 +86,7 @@ export default function ProxyDetailDrawer({
             <CopyButton value={proxy.id} />
           </span>
         </DetailRow>
-        <DetailRow label={t("accountCreated")}>{new Date(proxy.created_at).toLocaleString()}</DetailRow>
+        <DetailRow label={t("accountCreated")}>{formatVnDateTime(proxy.created_at)}</DetailRow>
         <DetailRow label={t("columnUseForLogin")}>{proxy.login_use_proxy ? t("enabled") : t("accountFilterDisabled")}</DetailRow>
         <DetailRow label={t("enabled")}>{proxy.enabled ? t("enabled") : t("accountFilterDisabled")}</DetailRow>
       </DetailSection>

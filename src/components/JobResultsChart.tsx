@@ -4,6 +4,7 @@ import { Column } from "@ant-design/plots";
 import { memo, useMemo } from "react";
 import type { JobTask } from "@/lib/types";
 import { useColorTheme } from "@/theme/ThemeProvider";
+import { formatVnDayHour } from "@/lib/vnTime";
 
 const STATUS_KEYS = ["done", "failed", "skipped"] as const;
 type FinishedStatus = (typeof STATUS_KEYS)[number];
@@ -37,11 +38,10 @@ function integerTicks(min: number, max: number, count: number): number[] {
 }
 
 function hourLabel(epochSeconds: number): string {
-  const d = new Date(epochSeconds * 1000);
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}h`;
+  return formatVnDayHour(epochSeconds * 1000);
 }
 
-// Finished jobs bucketed by the local hour they ended, stacked by outcome -
+// Finished jobs bucketed by the Vietnam hour they ended, stacked by outcome -
 // a wall of red in one hour reads instantly, where the same thing in the
 // history table is 20 rows of scrolling.
 function JobResultsChart({ history, labels }: { history: JobTask[]; labels: Record<FinishedStatus, string> }) {

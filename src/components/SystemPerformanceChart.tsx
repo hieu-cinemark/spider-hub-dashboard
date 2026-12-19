@@ -4,6 +4,7 @@ import { Area, Line } from "@ant-design/plots";
 import { memo, useMemo } from "react";
 import type { OpsMetricPoint } from "@/lib/types";
 import { useColorTheme } from "@/theme/ThemeProvider";
+import { formatVnDayMonthTime, formatVnTime } from "@/lib/vnTime";
 
 const METRIC_COLOR = {
   running: "#0d9488",
@@ -19,10 +20,10 @@ const PANEL_HEIGHT = 220;
 // sample order instead (labels still show when each sample was taken).
 
 function formatTick(ms: number, multiDay: boolean): string {
-  const d = new Date(ms);
-  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
-  if (!multiDay) return time;
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${time}`;
+  if (!multiDay) {
+    return formatVnTime(ms);
+  }
+  return formatVnDayMonthTime(ms);
 }
 
 function buildRows(

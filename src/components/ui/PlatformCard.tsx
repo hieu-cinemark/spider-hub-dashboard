@@ -6,6 +6,7 @@ import StatusBadge, { type StatusTone } from "@/components/ui/StatusBadge";
 import { PlatformIcon, platformLabel } from "@/lib/platform";
 import { formatRelativeTime } from "@/lib/format";
 import { useTranslation } from "@/i18n/LocaleProvider";
+import { formatVnDateTime } from "@/lib/vnTime";
 
 /**
  * Một thẻ cho mỗi nền tảng - Facebook, Threads, TikTok, YouTube dùng đúng
@@ -85,7 +86,7 @@ export default function PlatformCard({
           className="truncate-1"
           title={
             lastScrapedAt
-              ? `${t("lastCollection")} ${new Date(lastScrapedAt).toLocaleString()}`
+              ? `${t("lastCollection")} ${formatVnDateTime(lastScrapedAt)}`
               : t("lastCollection")
           }
         >
