@@ -529,6 +529,8 @@ export interface ProxySettings {
   public_comments_daily_cap: number;
   public_comments_interval_seconds: number;
   public_comments_max_requests: number;
+  facebook_page_feed_enabled: boolean;
+  facebook_page_feed_max_age_hours: number;
   fb_daily_request_cap: number;
   fb_cap_rest_until: string;
   fb_budget_periods: string;

@@ -107,6 +107,8 @@ const SECTIONS: SectionMeta[] = [
       { name: "public_comments_daily_cap", kind: "int", label: "crawlPubCommentsDaily", hint: "crawlPubCommentsDailyHint", min: 1, max: 100000 },
       { name: "public_comments_interval_seconds", kind: "float", label: "crawlPubCommentsGap", hint: "crawlPubCommentsGapHint", unit: "unitSeconds", min: 1, max: 600 },
       { name: "public_comments_max_requests", kind: "int", label: "crawlPubCommentsJob", hint: "crawlPubCommentsJobHint", min: 1, max: 100000 },
+      { name: "facebook_page_feed_enabled", kind: "switch", label: "crawlPageFeedEnabled", hint: "crawlPageFeedEnabledHint" },
+      { name: "facebook_page_feed_max_age_hours", kind: "int", label: "crawlPageFeedMaxAge", hint: "crawlPageFeedMaxAgeHint", unit: "unitHours", min: 0, max: 720 },
     ],
   },
   {
