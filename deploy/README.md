@@ -1,7 +1,7 @@
 # Deploy spider-hub-dashboard on the VPS
 
 Everything listens on 127.0.0.1 except nginx, which serves **https://spider-hub.id.vn** (Let's Encrypt, via
-spider-hub `deploy/login-display/install-domain.sh`) - or **:8443** with a self-signed certificate when there is no
+spider-hub `deploy/nginx/install-domain.sh`) - or **:8443** with a self-signed certificate when there is no
 domain. Access = the dashboard's own API-key login (cinemark-api enforces the key - make sure API_AUTH_KEY is set
 in cinemark-api's .env).
 
@@ -14,8 +14,8 @@ browser --HTTPS--> nginx (spider-hub.id.vn:443)
 1. **nginx** (spider-hub repo, as root):
    ```bash
    cd /opt/spider-hub && sudo -u app git pull
-   bash deploy/login-display/install.sh
-   bash deploy/login-display/install-domain.sh spider-hub.id.vn   # domain with its certbot certificate
+   bash deploy/nginx/install.sh
+   bash deploy/nginx/install-domain.sh spider-hub.id.vn   # domain with its certbot certificate
    ```
 2. **Dashboard** (as root):
    ```bash

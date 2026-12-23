@@ -581,12 +581,56 @@ export interface ProxySettings {
   fb_logged_out_block_strikes: number;
   fb_logged_out_cooldown_minutes: number;
   youtube_proxy_rest_seconds: number;
+  // Núm mới chuyển từ .env (spider-hub chạy được khi cinemark-api chưa khai báo; ô nhập chỉ hiện khi API trả về khoá).
+  facebook_lanes?: number;
+  facebook_request_interval_seconds?: number;
+  facebook_request_jitter_seconds?: number;
+  facebook_long_pause_chance?: number;
+  facebook_long_pause_min_seconds?: number;
+  facebook_long_pause_max_seconds?: number;
+  facebook_no_new_pages?: number;
+  facebook_videos_pages?: number;
+  facebook_daily_sweep_days?: number;
+  facebook_deep_window_days?: number;
+  facebook_deep_windows_per_job?: number;
+  facebook_deep_floor_days?: number;
+  facebook_deep_empty_windows_done?: number;
+  page_feed_overlap_hours?: number;
+  threads_request_interval_seconds?: number;
+  threads_request_jitter_seconds?: number;
+  threads_long_pause_chance?: number;
+  threads_long_pause_min_seconds?: number;
+  threads_long_pause_max_seconds?: number;
+  threads_max_pages?: number;
+  threads_empty_new_pages?: number;
+  threads_seen_only_pages?: number;
+  youtube_search_modes?: string;
+  youtube_seen_only_pages?: number;
+  youtube_max_consecutive_junk?: number;
+  youtube_meta_concurrency?: number;
+  youtube_comments_max?: number;
+  youtube_channel_max_videos?: number;
+  youtube_block_rest_seconds?: number;
+  youtube_seen_posts_ttl_seconds?: number;
+  youtube_transcript_exit_rest_seconds?: number;
+  youtube_transcript_concurrency?: number;
+}
+
+// Cảnh báo về proxy công khai mà cài đặt đang trỏ tới (cinemark-api services/accounts/public_proxy_check.py); không chứa thông tin đăng nhập.
+export type ProxyWarningCode = "missing" | "disabled" | "wrong_platform" | "shared_with_meta";
+
+export interface ProxySettingWarning {
+  key: string;
+  proxy_id: number;
+  code: ProxyWarningCode;
+  message: string;
 }
 
 export interface ProxySettingsResponse {
   values: ProxySettings;
   defaults: ProxySettings;
   updated_at: string | null;
+  warnings?: ProxySettingWarning[];
 }
 
 export interface ProxyProvider {
@@ -654,6 +698,8 @@ export interface ImportCommitResponse {
   failed: number;
   // Số dòng nhập vào mà không có pool.
   without_pool: number;
+  // Cảnh báo proxy công khai sau khi nhập proxy (không làm hỏng việc nhập).
+  warnings?: ProxySettingWarning[];
 }
 
 export interface TriggerTokenRefreshResponse {
@@ -737,6 +783,8 @@ export interface StopScraperResponse {
 export interface ApiErrorBody {
   error?: string;
   code?: string;
+  // Mã cụ thể trong danh mục lỗi của cinemark-api (vd proxy_in_use_by_settings).
+  error_code?: string;
   request_id?: string;
 }
 

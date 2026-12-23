@@ -66,13 +66,8 @@ export function useRefreshTokenStream(platform: string, enabled: boolean = true)
       ws.onopen = () => setState((s) => ({ ...s, connected: true }));
 
       ws.onmessage = (event) => {
-        // "line" messages (the per-line live tail - see cinemark-api's
-        // refresh_tracker.py) are intentionally ignored here: this hook
-        // used to accumulate every one into state, which meant a full
-        // re-render (and, in RefreshLogPanel, a full re-parse of every line
-        // seen so far) on each one - dozens per second during a busy
-        // refresh, which is what was making the dashboard heavy. Only
-        // status is shown now, so only "snapshot"/"status" are handled.
+        // Bỏ qua các message "line" (log từng dòng): chỉ cần trạng thái, nên chỉ xử lý "snapshot"/"status".
+        // Tích luỹ từng dòng vào state sẽ re-render liên tục khi đang refresh bận.
         const msg = JSON.parse(event.data) as RefreshSocketMessage;
         if (msg.type === "snapshot") {
           setState((prev) => {

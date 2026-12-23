@@ -1,13 +1,13 @@
 "use client";
 
 import { ControlOutlined } from "@ant-design/icons";
-import { Button, Collapse, Form, Input, InputNumber, Select, Space, Switch } from "antd";
+import { Alert, Button, Collapse, Form, Input, InputNumber, Select, Space, Switch } from "antd";
 import { useEffect } from "react";
 import DashboardCard, { CardHeading } from "@/components/DashboardCard";
 import { useProxyProviders, useProxySettings, useSetProxySettings } from "@/hooks/useSettings";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import type { TranslationKey } from "@/i18n/translations";
-import type { ProxySettings } from "@/lib/types";
+import type { ProxySettings, ProxyWarningCode } from "@/lib/types";
 import Hint from "@/components/Hint";
 
 type FieldKind = "int" | "float" | "url" | "provider" | "switch" | "text";
@@ -179,7 +179,53 @@ const SECTIONS: SectionMeta[] = [
       { name: "facebook_deep_stale_job_hours", kind: "float", label: "paceFacebookDeepStaleJobHours", hint: "paceFacebookDeepStaleJobHoursHint", min: 0, max: 72 },
     ],
   },
+  {
+    title: "crawlSectionKnobs",
+    desc: "crawlSectionKnobsDesc",
+    fields: [
+      { name: "facebook_lanes", kind: "int", label: "knobFacebookLanes", hint: "knobFacebookLanesHint", min: 1, max: 32 },
+      { name: "facebook_request_interval_seconds", kind: "float", label: "knobFacebookRequestIntervalSeconds", hint: "knobFacebookRequestIntervalSecondsHint", unit: "unitSeconds", min: 0, max: 600 },
+      { name: "facebook_request_jitter_seconds", kind: "float", label: "knobFacebookRequestJitterSeconds", hint: "knobFacebookRequestJitterSecondsHint", unit: "unitSeconds", min: 0, max: 600 },
+      { name: "facebook_long_pause_chance", kind: "float", label: "knobFacebookLongPauseChance", hint: "knobFacebookLongPauseChanceHint", min: 0, max: 1 },
+      { name: "facebook_long_pause_min_seconds", kind: "float", label: "knobFacebookLongPauseMinSeconds", hint: "knobFacebookLongPauseMinSecondsHint", unit: "unitSeconds", min: 0, max: 3600 },
+      { name: "facebook_long_pause_max_seconds", kind: "float", label: "knobFacebookLongPauseMaxSeconds", hint: "knobFacebookLongPauseMaxSecondsHint", unit: "unitSeconds", min: 0, max: 3600 },
+      { name: "facebook_no_new_pages", kind: "int", label: "knobFacebookNoNewPages", hint: "knobFacebookNoNewPagesHint", unit: "unitPages", min: 1, max: 1000 },
+      { name: "facebook_videos_pages", kind: "int", label: "knobFacebookVideosPages", hint: "knobFacebookVideosPagesHint", unit: "unitPages", min: 0, max: 100 },
+      { name: "facebook_daily_sweep_days", kind: "int", label: "knobFacebookDailySweepDays", hint: "knobFacebookDailySweepDaysHint", unit: "unitDays", min: 0, max: 365 },
+      { name: "facebook_deep_window_days", kind: "int", label: "knobFacebookDeepWindowDays", hint: "knobFacebookDeepWindowDaysHint", unit: "unitDays", min: 1, max: 365 },
+      { name: "facebook_deep_windows_per_job", kind: "int", label: "knobFacebookDeepWindowsPerJob", hint: "knobFacebookDeepWindowsPerJobHint", min: 1, max: 50 },
+      { name: "facebook_deep_floor_days", kind: "int", label: "knobFacebookDeepFloorDays", hint: "knobFacebookDeepFloorDaysHint", unit: "unitDays", min: 1, max: 3650 },
+      { name: "facebook_deep_empty_windows_done", kind: "int", label: "knobFacebookDeepEmptyWindowsDone", hint: "knobFacebookDeepEmptyWindowsDoneHint", min: 1, max: 100 },
+      { name: "page_feed_overlap_hours", kind: "float", label: "knobPageFeedOverlapHours", hint: "knobPageFeedOverlapHoursHint", unit: "unitHours", min: 0, max: 168 },
+      { name: "threads_request_interval_seconds", kind: "float", label: "knobThreadsRequestIntervalSeconds", hint: "knobThreadsRequestIntervalSecondsHint", unit: "unitSeconds", min: 0, max: 600 },
+      { name: "threads_request_jitter_seconds", kind: "float", label: "knobThreadsRequestJitterSeconds", hint: "knobThreadsRequestJitterSecondsHint", unit: "unitSeconds", min: 0, max: 600 },
+      { name: "threads_long_pause_chance", kind: "float", label: "knobThreadsLongPauseChance", hint: "knobThreadsLongPauseChanceHint", min: 0, max: 1 },
+      { name: "threads_long_pause_min_seconds", kind: "float", label: "knobThreadsLongPauseMinSeconds", hint: "knobThreadsLongPauseMinSecondsHint", unit: "unitSeconds", min: 0, max: 3600 },
+      { name: "threads_long_pause_max_seconds", kind: "float", label: "knobThreadsLongPauseMaxSeconds", hint: "knobThreadsLongPauseMaxSecondsHint", unit: "unitSeconds", min: 0, max: 3600 },
+      { name: "threads_max_pages", kind: "int", label: "knobThreadsMaxPages", hint: "knobThreadsMaxPagesHint", unit: "unitPages", min: 1, max: 1000 },
+      { name: "threads_empty_new_pages", kind: "int", label: "knobThreadsEmptyNewPages", hint: "knobThreadsEmptyNewPagesHint", unit: "unitPages", min: 1, max: 1000 },
+      { name: "threads_seen_only_pages", kind: "int", label: "knobThreadsSeenOnlyPages", hint: "knobThreadsSeenOnlyPagesHint", unit: "unitPages", min: 1, max: 1000 },
+      { name: "youtube_search_modes", kind: "text", label: "knobYoutubeSearchModes", hint: "knobYoutubeSearchModesHint" },
+      { name: "youtube_seen_only_pages", kind: "int", label: "knobYoutubeSeenOnlyPages", hint: "knobYoutubeSeenOnlyPagesHint", unit: "unitPages", min: 1, max: 100 },
+      { name: "youtube_max_consecutive_junk", kind: "int", label: "knobYoutubeMaxConsecutiveJunk", hint: "knobYoutubeMaxConsecutiveJunkHint", min: 0, max: 1000 },
+      { name: "youtube_meta_concurrency", kind: "int", label: "knobYoutubeMetaConcurrency", hint: "knobYoutubeMetaConcurrencyHint", min: 1, max: 50 },
+      { name: "youtube_comments_max", kind: "int", label: "knobYoutubeCommentsMax", hint: "knobYoutubeCommentsMaxHint", min: 1, max: 100000 },
+      { name: "youtube_channel_max_videos", kind: "int", label: "knobYoutubeChannelMaxVideos", hint: "knobYoutubeChannelMaxVideosHint", min: 1, max: 10000 },
+      { name: "youtube_block_rest_seconds", kind: "float", label: "knobYoutubeBlockRestSeconds", hint: "knobYoutubeBlockRestSecondsHint", unit: "unitSeconds", min: 1, max: 3600 },
+      { name: "youtube_seen_posts_ttl_seconds", kind: "int", label: "knobYoutubeSeenPostsTtlSeconds", hint: "knobYoutubeSeenPostsTtlSecondsHint", unit: "unitSeconds", min: 60, max: 2592000 },
+      { name: "youtube_transcript_exit_rest_seconds", kind: "int", label: "knobYoutubeTranscriptExitRestSeconds", hint: "knobYoutubeTranscriptExitRestSecondsHint", unit: "unitSeconds", min: 60, max: 86400 },
+      { name: "youtube_transcript_concurrency", kind: "int", label: "knobYoutubeTranscriptConcurrency", hint: "knobYoutubeTranscriptConcurrencyHint", min: 1, max: 20 },
+    ],
+  },
 ];
+
+// Mã cảnh báo của API -> câu dịch (proxy công khai mà cài đặt đang trỏ tới).
+const WARNING_KEYS: Record<ProxyWarningCode, TranslationKey> = {
+  missing: "proxyPublicWarnMissing",
+  disabled: "proxyPublicWarnDisabled",
+  wrong_platform: "proxyPublicWarnWrongPlatform",
+  shared_with_meta: "proxyPublicWarnShared",
+};
 
 export default function ProxySettingsCard() {
   const { t } = useTranslation();
@@ -193,6 +239,7 @@ export default function ProxySettingsCard() {
   }, [data, form]);
 
   const defaults = data?.defaults;
+  const warnings = data?.warnings ?? [];
   const providerOptions = (providers ?? []).map((p) => ({ value: p.key, label: p.key }));
 
   function renderInput(field: FieldMeta) {
@@ -217,6 +264,26 @@ export default function ProxySettingsCard() {
       loading={isLoading}
       title={<CardHeading icon={<ControlOutlined />} title={t("proxySettingsTitle")} desc={t("proxySettingsDesc")} />}
     >
+      {warnings.length > 0 ? (
+        <Alert
+          type="error"
+          showIcon
+          className="!mb-4"
+          title={t("proxyPublicWarnTitle")}
+          description={
+            <div>
+              <ul className="m-0 list-disc pl-5">
+                {warnings.map((w) => (
+                  <li key={`${w.key}-${w.proxy_id}-${w.code}`}>
+                    {t(WARNING_KEYS[w.code] ?? "proxyPublicWarnMissing", { id: w.proxy_id, key: w.key })}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-1">{t("proxyPublicWarnFix")}</div>
+            </div>
+          }
+        />
+      ) : null}
       <Form
         form={form}
         layout="vertical"
@@ -240,7 +307,9 @@ export default function ProxySettingsCard() {
             ),
             children: (
               <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2 xl:grid-cols-3">
-                {section.fields.map((field) => (
+                {section.fields
+                  .filter((field) => data?.values[field.name] !== undefined)
+                  .map((field) => (
                   <Form.Item
                     key={field.name}
                     name={field.name}

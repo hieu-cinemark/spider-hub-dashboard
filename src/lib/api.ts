@@ -85,13 +85,15 @@ export { API_BASE_URL };
 // directly, since `message` is raw English text from the backend.
 export class ApiError extends Error {
   readonly code?: string;
+  readonly errorCode?: string;
   readonly status: number;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(message: string, status: number, code?: string, errorCode?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.errorCode = errorCode;
   }
 }
 
@@ -130,7 +132,7 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
   }
   if (!res.ok) {
     const body: ApiErrorBody | null = await res.json().catch(() => null);
-    throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status, body?.code);
+    throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status, body?.code, body?.error_code);
   }
   return res.json() as Promise<T>;
 }
@@ -251,7 +253,6 @@ export const api = {
   nurtureAccounts: (input: NurtureInput) =>
     request<NurtureResponse>("/settings/accounts/nurture", { method: "POST", body: JSON.stringify(input) }),
   getTotpCode: (id: number) => request<TotpCodeResponse>(`/settings/accounts/${id}/totp-code`, { method: "POST" }),
-  resetTiktokCookies: (id: number) => request<{ ok: boolean }>(`/settings/accounts/${id}/reset-cookies`, { method: "POST" }),
   setAccountEnabled: (id: number, enabled: boolean) =>
     request<Account>(`/settings/accounts/${id}/enabled`, { method: "POST", body: JSON.stringify({ enabled }) }),
 

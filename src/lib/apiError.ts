@@ -16,6 +16,12 @@ const ERROR_CODE_KEYS: Record<string, TranslationKey> = {
 };
 
 
+// Lỗi cụ thể (error_code) mà người vận hành cần đọc chi tiết để sửa; {detail} là câu tiếng Anh của API (chỉ có id proxy / tên khoá).
+const SPECIFIC_ERROR_KEYS: Record<string, TranslationKey> = {
+  proxy_in_use_by_settings: "errorProxyInUseBySettings",
+  proxy_settings_public_proxy_invalid: "errorProxySettingsPublicInvalid",
+};
+
 const COOKIE_PROBLEM_KEYS: Record<string, TranslationKey> = {
   missing_c_user: "cookieProblemMissingCUser",
   missing_xs: "cookieProblemMissingXs",
@@ -38,6 +44,8 @@ export function translateApiError(err: unknown, t: (key: TranslationKey, vars?: 
       });
       return t("errorCookieRefused", { problems: problems.join("; ") });
     }
+    const specific = err.errorCode ? SPECIFIC_ERROR_KEYS[err.errorCode] : undefined;
+    if (specific) return t(specific, { detail: err.message });
     const key = err.code ? ERROR_CODE_KEYS[err.code] : undefined;
     if (key) return t(key);
     return t("requestFailedStatus", { status: err.status });
